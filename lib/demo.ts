@@ -110,7 +110,7 @@ export function demoData(): Data {
         b("numbered", "Noodles, 3 minutes. Obviously."),
       ], ids.recipes, 13),
       note("tdaily", "Daily", templates.id, [
-        b("h2", "{{date}}"),
+        b("h3", "Top three"),
         b("todo", "One thing that matters today"),
         b("todo", "Something small and kind"),
         b("h3", "Notes"),
