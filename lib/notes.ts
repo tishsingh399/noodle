@@ -1,6 +1,6 @@
 // Data model: a note is a list of blocks, each with its own id; a sub-page is a block that points to another note.
 
-export type BlockType = "text" | "h1" | "h2" | "todo" | "bullet" | "page" | "table";
+export type BlockType = "text" | "h1" | "h2" | "h3" | "todo" | "bullet" | "numbered" | "quote" | "callout" | "code" | "divider" | "page" | "table";
 export type Block = { id: string; type: BlockType; text: string; checked?: boolean; pageId?: string; db?: Database };
 
 export type ColumnType = "text" | "number" | "checkbox" | "date";
@@ -28,8 +28,14 @@ export const BLOCK_OPTIONS: { type: BlockType; label: string; hint: string; keyw
   { type: "text", label: "Text", hint: "Plain writing", keywords: "paragraph plain" },
   { type: "h1", label: "Heading 1", hint: "Big section heading", keywords: "title h1 #" },
   { type: "h2", label: "Heading 2", hint: "Smaller heading", keywords: "subtitle h2 ##" },
+  { type: "h3", label: "Heading 3", hint: "Small heading", keywords: "h3 ###" },
   { type: "todo", label: "To-do", hint: "Checkbox item", keywords: "todo task check" },
   { type: "bullet", label: "Bulleted list", hint: "Simple list", keywords: "list bullet ul" },
+  { type: "numbered", label: "Numbered list", hint: "List with numbers", keywords: "list number ol 1." },
+  { type: "quote", label: "Quote", hint: "Set a passage apart", keywords: "quote blockquote >" },
+  { type: "callout", label: "Callout", hint: "A note that stands out", keywords: "callout tip info note box" },
+  { type: "code", label: "Code", hint: "Monospaced, keeps line breaks", keywords: "code snippet pre ```" },
+  { type: "divider", label: "Divider", hint: "A line between sections", keywords: "divider rule line hr ---" },
   { type: "page", label: "Page", hint: "A note inside this note", keywords: "subpage child nested" },
   { type: "table", label: "Database", hint: "Table with typed columns", keywords: "table grid spreadsheet" },
 ];
@@ -48,7 +54,11 @@ export function slashQuery(text: string): string | null {
 
 /** Markdown-style shortcuts typed at the start of a plain text block. */
 export function applyShortcut(text: string): { type: BlockType; text: string } | null {
-  const rules: [string, BlockType][] = [["## ", "h2"], ["# ", "h1"], ["[] ", "todo"], ["- ", "bullet"], ["* ", "bullet"]];
+  if (text === "---") return { type: "divider", text: "" };
+  if (text === "```") return { type: "code", text: "" };
+  const rules: [string, BlockType][] = [
+    ["### ", "h3"], ["## ", "h2"], ["# ", "h1"], ["[] ", "todo"], ["[ ] ", "todo"], ["- ", "bullet"], ["* ", "bullet"], ["1. ", "numbered"], ["> ", "quote"],
+  ];
   for (const [prefix, type] of rules) if (text.startsWith(prefix)) return { type, text: text.slice(prefix.length) };
   return null;
 }
@@ -56,7 +66,7 @@ export function applyShortcut(text: string): { type: BlockType; text: string } |
 /** Enter: split the block at the caret. Enter on an empty list item ends the list instead. */
 export function splitBlock(blocks: Block[], i: number, at: number): { blocks: Block[]; focus: string } {
   const b = blocks[i];
-  const isList = b.type === "todo" || b.type === "bullet";
+  const isList = b.type === "todo" || b.type === "bullet" || b.type === "numbered";
   if (isList && b.text === "") {
     return { blocks: blocks.map((x, j) => (j === i ? { ...x, type: "text" } : x)), focus: b.id };
   }
@@ -74,8 +84,8 @@ export function backspaceAtStart(blocks: Block[], i: number): { blocks: Block[];
   }
   if (i === 0) return null;
   const prev = blocks[i - 1];
-  if (prev.type === "page" || prev.type === "table") {
-    // Never merge text into a sub-page link or a database; only drop an empty line.
+  if (prev.type === "page" || prev.type === "table" || prev.type === "divider") {
+    // Never merge text into a sub-page link, a database or a divider; only drop an empty line.
     return b.text ? null : { blocks: blocks.filter((_, j) => j !== i), focus: prev.id, caret: 0 };
   }
   const merged = { ...prev, text: prev.text + b.text };
@@ -103,7 +113,9 @@ export function seed(): Data {
     newBlock("h2", "Start typing"),
     newBlock("text", "Type / on an empty line to pick a block: heading, to-do, list or a page inside this note."),
     newBlock("todo", "Try a to-do"),
-    newBlock("bullet", "Shortcuts: # heading, ## smaller heading, [] to-do, - list"),
+    newBlock("bullet", "Shortcuts: # heading, [] to-do, - list, 1. numbered, > quote, --- divider"),
+    newBlock("bullet", "Select words and press ⌘B for **bold**, ⌘I for *italic*, ⌘⇧H to ==highlight=="),
+    newBlock("callout", "Your notes live in this browser. Use Import & export (bottom left) to back them up or take them anywhere as Markdown."),
     newBlock("text", "⌥N new note · ⌘K search"),
   ];
   return { folders: [folder], notes: [{ id: uid(), title: "Welcome", folderId: folder.id, parentId: null, blocks, updatedAt: Date.now() }] };
@@ -123,6 +135,11 @@ export function parseData(raw: string | null): { data: Data; ok: boolean } {
   if (!raw) return { data: seed(), ok: true };
   try {
     const d = JSON.parse(raw);
+    // Older or hand-edited data may lack a block's text; fill it in rather than reject the whole file.
+    for (const n of Array.isArray(d?.notes) ? d.notes : []) {
+      if (typeof n?.title !== "string" && n) n.title = "";
+      for (const b of Array.isArray(n?.blocks) ? n.blocks : []) if (b && typeof b.text !== "string") b.text = "";
+    }
     if (isData(d)) return { data: d, ok: true };
   } catch {}
   return { data: seed(), ok: false };

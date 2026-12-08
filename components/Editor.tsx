@@ -1,12 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import DatabaseBlock from "./DatabaseBlock";
 import {
   newDatabase,
   BLOCK_OPTIONS, applyShortcut, backspaceAtStart, filterOptions, moveBlock, newBlock, slashQuery, splitBlock,
   type Block, type BlockType, type Note,
 } from "@/lib/notes";
+import { hasInline, parseInline, toggleWrap, wikiTargets } from "@/lib/inline";
 
 type Props = {
   note: Note;
@@ -16,21 +17,55 @@ type Props = {
   onCreateChild: (title?: string) => string;
   onRename: (id: string, title: string) => void;
   onDelete: () => void;
+  onOpenTitle: (title: string) => void;
 };
 
 const TEXT_STYLE: Record<BlockType, string> = {
   text: "text-[15px] leading-7",
   h1: "text-3xl font-bold leading-tight mt-6",
   h2: "text-xl font-semibold leading-snug mt-4",
+  h3: "text-lg font-semibold leading-snug mt-3",
   todo: "text-[15px] leading-7",
   bullet: "text-[15px] leading-7",
+  numbered: "text-[15px] leading-7",
+  quote: "text-[16px] leading-7 italic",
+  callout: "text-[15px] leading-7",
+  code: "font-mono text-[13px] leading-6",
+  divider: "",
   page: "",
   table: "",
 };
 
-export default function Editor({ note, notes, onChange, onOpen, onCreateChild, onRename, onDelete }: Props) {
+// Wrappers that give quotes, callouts and code their shape around the text box.
+const WRAP: Partial<Record<BlockType, string>> = {
+  quote: "border-l-[3px] border-foreground/60 pl-4 my-1",
+  callout: "rounded-lg bg-hover px-4 py-3 my-1 flex gap-3",
+  code: "rounded-lg bg-hover px-4 py-3 my-1",
+};
+
+// ⌘/Ctrl + key wraps the selection in Markdown.
+const MARKS: Record<string, string> = { b: "**", i: "*", e: "`", h: "==", x: "~~" };
+
+function Inline({ text, onWiki }: { text: string; onWiki: (title: string) => void }): ReactNode {
+  return parseInline(text).map((s, k) => {
+    switch (s.kind) {
+      case "bold": return <strong key={k}>{s.text}</strong>;
+      case "italic": return <em key={k}>{s.text}</em>;
+      case "mark": return <mark key={k} className="rounded-sm bg-selected px-0.5 text-foreground">{s.text}</mark>;
+      case "strike": return <s key={k}>{s.text}</s>;
+      case "code": return <code key={k} className="rounded bg-hover px-1 font-mono text-[0.88em]">{s.text}</code>;
+      case "link":
+        return <a key={k} href={s.href} target="_blank" rel="noopener noreferrer" tabIndex={-1} className="pointer-events-auto relative z-10 underline decoration-faint underline-offset-4 hover:decoration-foreground">{s.text}</a>;
+      case "wiki":
+        return <button key={k} type="button" tabIndex={-1} onMouseDown={(e) => { e.preventDefault(); onWiki(s.text); }} className="pointer-events-auto relative z-10 rounded-sm font-medium underline decoration-faint underline-offset-4 hover:bg-hover">{s.text}</button>;
+      default: return <span key={k}>{s.text}</span>;
+    }
+  });
+}
+
+export default function Editor({ note, notes, onChange, onOpen, onCreateChild, onRename, onDelete, onOpenTitle }: Props) {
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
-  const pending = useRef<{ id: string; caret: number } | null>(null);
+  const pending = useRef<{ id: string; caret: number; end?: number } | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [menuIndex, setMenuIndex] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -44,6 +79,11 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
   // Grow each textarea to fit its text, then move focus where the last edit asked.
   useLayoutEffect(() => {
     for (const el of refs.current.values()) {
+      // A styled block is drawn by its preview; its hidden text box just fills that space.
+      if (el.dataset.rich) {
+        el.style.height = "";
+        continue;
+      }
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
     }
@@ -57,7 +97,7 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
     const el = refs.current.get(p.id);
     if (el) {
       el.focus();
-      el.setSelectionRange(p.caret, p.caret);
+      el.setSelectionRange(p.caret, p.end ?? p.caret);
     }
   });
 
@@ -85,6 +125,12 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
       onOpen(childId);
       return;
     }
+    if (type === "divider") {
+      const after = newBlock();
+      pending.current = { id: after.id, caret: 0 };
+      setBlocks([...blocks.slice(0, i), { ...b, type: "divider", text: "" }, after, ...blocks.slice(i + 1)]);
+      return;
+    }
     if (type === "table") {
       // Add a text line after the database so typing can continue below it.
       const after = newBlock();
@@ -99,6 +145,7 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
   const onText = (i: number, text: string) => {
     const b = blocks[i];
     const shortcut = b.type === "text" ? applyShortcut(text) : null;
+    if (shortcut?.type === "divider") return applyOption(i, "divider");
     patchBlock(i, shortcut ?? { text });
     setMenuIndex(0);
     if (dismissed === b.id && slashQuery(text) === null) setDismissed(null);
@@ -123,6 +170,21 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
       }
     }
 
+    const mark = (e.metaKey || e.ctrlKey) && b.type !== "code" ? MARKS[e.key.toLowerCase()] : undefined;
+    // ⌘H is "hide app" on a Mac, so highlight is ⌘⇧H; the others take no Shift.
+    if (mark && e.shiftKey === (mark === "==")) {
+      e.preventDefault();
+      const r = toggleWrap(b.text, el.selectionStart, el.selectionEnd, mark);
+      pending.current = { id: b.id, caret: r.start, end: r.end };
+      patchBlock(i, { text: r.text });
+      return;
+    }
+    if (b.type === "code" && e.key === "Enter" && !(e.metaKey || e.ctrlKey)) return; // newlines stay inside code; ⌘↵ leaves it
+    if (b.type === "code" && e.key === "Enter") {
+      e.preventDefault();
+      return addBelow(i);
+    }
+
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       pending.current = { id: b.id, caret: el.selectionStart };
@@ -143,6 +205,18 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
     } else if (e.key === "ArrowDown" && el.selectionEnd === el.value.length) {
       if (focusNear(i, 1, "start")) e.preventDefault();
     }
+  };
+
+  // Pasting a link over selected words turns them into that link.
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>, i: number) => {
+    const el = e.currentTarget;
+    const url = e.clipboardData.getData("text/plain").trim();
+    if (el.selectionStart === el.selectionEnd || !/^https?:\/\/\S+$/.test(url) || blocks[i].type === "code") return;
+    e.preventDefault();
+    const t = blocks[i].text;
+    const linked = `[${t.slice(el.selectionStart, el.selectionEnd)}](${url})`;
+    pending.current = { id: blocks[i].id, caret: el.selectionStart + linked.length };
+    patchBlock(i, { text: t.slice(0, el.selectionStart) + linked + t.slice(el.selectionEnd) });
   };
 
   const addBelow = (i: number) => {
@@ -175,6 +249,12 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
     if (last.type === "text" && !last.text) return refs.current.get(last.id)?.focus();
     addBelow(blocks.length - 1);
   };
+
+  // Notes that link here with [[this title]].
+  const title = note.title.trim().toLowerCase();
+  const backlinks = title
+    ? notes.filter((n) => n.id !== note.id && n.blocks.some((b) => wikiTargets(b.text).some((t) => t.toLowerCase() === title)))
+    : [];
 
   const trail: Note[] = [];
   for (let p = notes.find((n) => n.id === note.parentId); p; p = notes.find((n) => n.id === p!.parentId)) trail.unshift(p);
@@ -289,6 +369,18 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
                     <span aria-hidden>📄</span>
                     {notes.find((n) => n.id === b.pageId)?.title || "Untitled"}
                   </button>
+                ) : b.type === "divider" ? (
+                  <div
+                    role="separator"
+                    tabIndex={0}
+                    aria-label="Divider. Press Backspace to remove"
+                    className="w-full rounded py-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    onKeyDown={(e) => {
+                      if (e.key === "Backspace" || e.key === "Delete") removeBlock(i);
+                    }}
+                  >
+                    <hr className="border-line" />
+                  </div>
                 ) : b.type === "table" && b.db ? (
                   <DatabaseBlock
                     db={b.db}
@@ -300,7 +392,13 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
                     onRenamePage={onRename}
                   />
                 ) : (
-                  <>
+                  <div className={`flex w-full items-start gap-2 ${WRAP[b.type] ?? ""}`}>
+                    {b.type === "callout" && <span aria-hidden className="leading-7">💡</span>}
+                    {b.type === "numbered" && (
+                      <span aria-hidden className="mt-0.5 w-5 shrink-0 text-right text-[15px] leading-7 tabular-nums text-muted">
+                        {(() => { let n = 1; for (let j = i - 1; j >= 0 && blocks[j].type === "numbered"; j--) n++; return n; })()}.
+                      </span>
+                    )}
                     {b.type === "todo" && (
                       <input
                         type="checkbox"
@@ -311,7 +409,18 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
                       />
                     )}
                     {b.type === "bullet" && <span aria-hidden className="mt-0.5 w-4 shrink-0 text-center text-lg leading-7">•</span>}
+                    {(() => {
+                      const rich = b.type !== "code" && focusedId !== b.id && hasInline(b.text);
+                      return (
+                    <div className="relative min-w-0 flex-1">
+                    {rich && (
+                      <div aria-hidden className={`pointer-events-none whitespace-pre-wrap break-words py-0.5 ${TEXT_STYLE[b.type]} ${b.checked ? "text-muted line-through" : ""}`}>
+                        <Inline text={b.text} onWiki={onOpenTitle} />
+                      </div>
+                    )}
                     <textarea
+                      data-rich={rich || undefined}
+                      spellCheck={b.type !== "code"}
                       ref={(el) => {
                         if (el) refs.current.set(b.id, el);
                         else refs.current.delete(b.id);
@@ -320,15 +429,19 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
                       aria-label={BLOCK_OPTIONS.find((o) => o.type === b.type)?.label}
                       aria-controls={opts.length ? menuId : undefined}
                       aria-activedescendant={opts.length ? `${menuId}-${menuIndex}` : undefined}
-                      className={`w-full resize-none overflow-hidden bg-transparent py-0.5 outline-none placeholder:text-faint ${TEXT_STYLE[b.type]} ${b.checked ? "text-muted line-through" : ""}`}
+                      className={`${rich ? "absolute inset-0 h-full opacity-0" : ""} w-full resize-none overflow-hidden bg-transparent py-0.5 outline-none placeholder:text-faint ${TEXT_STYLE[b.type]} ${b.checked ? "text-muted line-through" : ""}`}
                       placeholder={focusedId === b.id && !b.text ? (b.type === "text" ? "Type / for blocks" : "Empty") : ""}
                       value={b.text}
                       onFocus={() => setFocusedId(b.id)}
                       onBlur={() => setFocusedId((id) => (id === b.id ? null : id))}
                       onChange={(e) => onText(i, e.target.value)}
                       onKeyDown={(e) => onKeyDown(e, i)}
+                      onPaste={(e) => onPaste(e, i)}
                     />
-                  </>
+                    </div>
+                      );
+                    })()}
+                  </div>
                 )}
 
                 {q !== null && (
@@ -364,6 +477,20 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
           })}
 
           <div aria-hidden className="h-24 cursor-text" onClick={clickBelow} />
+          {backlinks.length > 0 && (
+            <section aria-label="Linked from" className="border-t border-line pt-4">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Linked from</h2>
+              <ul className="flex flex-col gap-1">
+                {backlinks.map((n) => (
+                  <li key={n.id}>
+                    <button onClick={() => onOpen(n.id)} className="rounded px-1 py-0.5 text-left text-sm underline decoration-faint underline-offset-4 hover:bg-hover">
+                      {n.title || "Untitled"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <p aria-live="polite" className="sr-only">{announcement}</p>
         </div>
       </div>

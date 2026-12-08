@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Editor from "./Editor";
 import { STORAGE_KEY, listedNotes, newBlock, noteSearchText, notePreview, parseData, syncRowTitle, uid, unlinkPage, type Data, type Note } from "@/lib/notes";
+import { exportMarkdown, importMarkdown } from "@/lib/markdown";
+import { makeZip } from "@/lib/zip";
 
 const ALL = "all";
 
@@ -13,6 +15,7 @@ export default function NotesApp() {
   const [query, setQuery] = useState("");
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [notice, setNotice] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Load once on the client. Unreadable saved data is backed up, never silently overwritten.
@@ -23,6 +26,13 @@ export default function NotesApp() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage only exists after mount
     setData(data);
     setNoteId([...data.notes].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null);
+  }, []);
+
+  // Works offline after the first visit (production builds only, so dev reloads stay fresh).
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/sw.js`).catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -78,12 +88,28 @@ export default function NotesApp() {
     setNewFolder(null);
   };
 
-  const download = (d: Data, name: string) => {
+  const save = (blob: Blob, name: string, ext: string) => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }));
-    a.download = `${name}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}-${new Date().toISOString().slice(0, 10)}.${ext}`;
     a.click();
     URL.revokeObjectURL(a.href);
+  };
+  const download = (d: Data, name: string) => save(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }), name, "json");
+
+  // Markdown files are added next to what's already here; nothing is replaced.
+  const importFiles = async (e: ChangeEvent<HTMLInputElement>, fromFolder: boolean) => {
+    const list = [...(e.target.files ?? [])];
+    e.target.value = "";
+    const md = list.filter((f) => /\.(md|markdown)$/i.test(f.name) && !/(^|\/)\.(obsidian|trash)\//.test(f.webkitRelativePath));
+    if (!data || !md.length) return setNotice(list.length ? "No Markdown files found there." : "");
+    // A folder's own name holds its root notes; its sub-folders become Noodle folders.
+    const root = fromFolder ? md[0].webkitRelativePath.split("/")[0] : "Imported";
+    const files = await Promise.all(md.map(async (f) => ({ path: fromFolder ? f.webkitRelativePath.split("/").slice(1).join("/") : f.name, text: await f.text() })));
+    const r = importMarkdown(data, files, root);
+    setData(r.data);
+    setFolderId(ALL);
+    setNotice(`Imported ${r.count} ${r.count === 1 ? "note" : "notes"}.`);
   };
 
   // Restoring replaces everything, so the current notes are downloaded and kept in storage first.
@@ -162,14 +188,33 @@ export default function NotesApp() {
             className="mt-1 rounded-md border border-line bg-panel px-2 py-1 text-sm outline-none focus:border-accent"
           />
         )}
-        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2">
-          <button onClick={() => download(data, "noodle-backup")} className="rounded-md px-2 py-1.5 text-left text-sm text-muted hover:bg-hover">
-            Back up notes
-          </button>
-          <label className="cursor-pointer rounded-md px-2 py-1.5 text-sm text-muted hover:bg-hover focus-within:ring-2 focus-within:ring-accent">
-            Restore from backup
-            <input type="file" accept=".json,application/json" onChange={restore} className="sr-only" />
-          </label>
+        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2 text-sm text-muted">
+          <p role="status" className="px-2 empty:hidden">{notice}</p>
+          <details className="group">
+            <summary className="cursor-pointer list-none rounded-md px-2 py-1.5 hover:bg-hover">
+              <span aria-hidden className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Import &amp; export
+            </summary>
+            <div className="flex flex-col gap-1 pl-3 pt-1">
+              <button onClick={() => save(new Blob([makeZip(exportMarkdown(data))], { type: "application/zip" }), "noodle-markdown", "zip")} className="rounded-md px-2 py-1.5 text-left hover:bg-hover">
+                Export as Markdown
+              </button>
+              <label className="cursor-pointer rounded-md px-2 py-1.5 hover:bg-hover focus-within:ring-2 focus-within:ring-accent">
+                Import Markdown files
+                <input type="file" multiple accept=".md,.markdown,text/markdown" onChange={(e) => importFiles(e, false)} className="sr-only" />
+              </label>
+              <label className="cursor-pointer rounded-md px-2 py-1.5 hover:bg-hover focus-within:ring-2 focus-within:ring-accent">
+                Import a folder (Obsidian, Notion)
+                <input type="file" {...{ webkitdirectory: "" }} onChange={(e) => importFiles(e, true)} className="sr-only" />
+              </label>
+              <button onClick={() => download(data, "noodle-backup")} className="rounded-md px-2 py-1.5 text-left hover:bg-hover">
+                Back up everything
+              </button>
+              <label className="cursor-pointer rounded-md px-2 py-1.5 hover:bg-hover focus-within:ring-2 focus-within:ring-accent">
+                Restore from backup
+                <input type="file" accept=".json,application/json" onChange={restore} className="sr-only" />
+              </label>
+            </div>
+          </details>
         </div>
       </aside>
 
@@ -229,6 +274,11 @@ export default function NotesApp() {
             onCreateChild={(title) => createNote(note.id, title)}
             onRename={(id, title) => updateNote(id, { title })}
             onDelete={() => deleteNote(note.id)}
+            onOpenTitle={(title) => {
+              const hit = data.notes.find((n) => n.title.trim().toLowerCase() === title.toLowerCase());
+              if (hit) setNoteId(hit.id);
+              else createNote(null, title);
+            }}
           />
         ) : (
           <div className="grid h-full place-items-center text-sm text-muted">Select a note or press ⌥N</div>

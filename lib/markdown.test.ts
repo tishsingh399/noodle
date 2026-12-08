@@ -1,0 +1,60 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { exportMarkdown, importMarkdown, markdownToNote, titleFromFile } from "./markdown.ts";
+import { newBlock, newDatabase, seed, type Data } from "./notes.ts";
+import { makeZip } from "./zip.ts";
+
+const sample = (): Data => {
+  const d = seed();
+  const f = d.folders[0].id;
+  const db = newDatabase();
+  db.rows[0].cells[db.columns[0].id] = "a|b";
+  d.notes = [
+    { id: "p", title: "Plan", folderId: f, parentId: null, updatedAt: 1, blocks: [
+      newBlock("h2", "Goals"), { ...newBlock("todo", "**Ship**"), checked: true }, newBlock("numbered", "one"), newBlock("numbered", "two"),
+      newBlock("quote", "said"), newBlock("callout", "tip"), newBlock("code", "a\n\nb"), newBlock("divider"),
+      { ...newBlock("page"), pageId: "c" }, { ...newBlock("table"), db },
+    ] },
+    { id: "c", title: "Child", folderId: f, parentId: "p", updatedAt: 1, blocks: [newBlock("text", "inside")] },
+  ];
+  return d;
+};
+
+test("export writes Obsidian-style files", () => {
+  const files = exportMarkdown(sample());
+  assert.deepEqual(files.map((f) => f.path), ["Notes/Plan.md", "Notes/Plan/Child.md"]);
+  const md = files[0].content;
+  for (const s of ["## Goals", "- [x] **Ship**", "1. one\n2. two", "> said", "> [!tip]\n> tip", "```\na\n\nb\n```", "---", "[[Child]]", "a\\|b"]) assert.ok(md.includes(s), s);
+});
+
+test("export then import keeps the blocks and the sub-page", () => {
+  const files = exportMarkdown(sample()).map((f) => ({ path: f.path, text: f.content }));
+  const { data, count } = importMarkdown({ folders: [{ id: "x", name: "Notes" }], notes: [] }, files, "Imported");
+  assert.equal(count, 2);
+  const plan = data.notes.find((n) => n.title === "Plan")!;
+  assert.deepEqual(plan.blocks.map((b) => b.type), ["h2", "todo", "numbered", "numbered", "quote", "callout", "code", "divider", "page", "table"]);
+  assert.equal(plan.blocks[1].checked, true);
+  assert.equal(plan.blocks[6].text, "a\n\nb");
+  assert.equal(data.notes.find((n) => n.title === "Child")!.parentId, plan.id);
+  assert.equal(Object.values(plan.blocks[9].db!.rows[0].cells)[0], "a|b");
+  assert.equal(data.folders.length, 1);
+});
+
+test("Notion export names and links", () => {
+  assert.equal(titleFromFile("Export/Road trip 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d.md"), "Road trip");
+  const n = markdownToNote("---\ntags: x\n---\nSee [Road trip](Road%20trip%201a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d.md)", "Untitled");
+  assert.equal(n.blocks[0].text, "See [[Road trip]]");
+  assert.equal(n.title, "Untitled");
+});
+
+test("zip opens with unzip", () => {
+  const dir = mkdtempSync(join(tmpdir(), "noodle-"));
+  const zip = join(dir, "t.zip");
+  writeFileSync(zip, makeZip([{ path: "Notes/Ünïcode.md", content: "# hi\n" }, { path: "b.md", content: "x" }]));
+  assert.match(execFileSync("unzip", ["-t", zip]).toString(), /No errors detected/);
+  assert.equal(execFileSync("unzip", ["-p", zip, "b.md"]).toString(), "x");
+});

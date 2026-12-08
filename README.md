@@ -8,8 +8,12 @@ A quiet notes app for people who think in blocks. Pages inside pages, tables wit
 
 ## What it does
 
-- **Type `/` for anything**: headings, to-dos, bullets, sub-pages and tables. Start typing to filter.
-- **Markdown shortcuts**: `#` heading, `##` smaller heading, `[]` to-do, `-` bullet.
+- **Type `/` for anything**: three heading sizes, to-dos, bulleted and numbered lists, quotes, callouts, code, dividers, sub-pages and tables. Start typing to filter.
+- **Markdown as you type**: `#` `##` `###` headings, `[]` to-do, `-` bullet, `1.` numbered, `>` quote, `---` divider, ` ``` ` code.
+- **Style words**: `⌘B` bold, `⌘I` italic, `⌘E` code, `⌘⇧H` highlight, `⌘⇧X` strikethrough. Paste a link over selected words to link them.
+- **`[[Links]]` between notes**: click one to open (or create) that note; each note lists what links to it.
+- **Your notes are portable**: export everything as Markdown (opens as an Obsidian vault), or import Markdown files and folders from Obsidian or Notion.
+- **Works offline** and installs as an app from your browser.
 - **Pages inside pages**, with breadcrumbs however deep you go.
 - **Tables** with text, number, checkbox and date columns. Sort any column, and open any row as its own page (`⌘↵`).
 - **Folders and search** across every note (`⌘K`).

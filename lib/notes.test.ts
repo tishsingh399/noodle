@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { listedNotes, syncRowTitle, unlinkPage, type Note, changeColumnType, convertCell, newDatabase, removeColumn, sortedRows, moveBlock, applyShortcut, backspaceAtStart, filterOptions, newBlock, parseData, seed, slashQuery, splitBlock } from "./notes.ts";
+import { BLOCK_OPTIONS, listedNotes, syncRowTitle, unlinkPage, type Note, changeColumnType, convertCell, newDatabase, removeColumn, sortedRows, moveBlock, applyShortcut, backspaceAtStart, filterOptions, newBlock, parseData, seed, slashQuery, splitBlock } from "./notes.ts";
 
 test("slash query only for a lone command", () => {
   assert.equal(slashQuery("/"), "");
@@ -12,7 +12,7 @@ test("slash query only for a lone command", () => {
 
 test("filter finds to-do from 'tod'", () => {
   assert.deepEqual(filterOptions("tod").map((o) => o.type), ["todo"]);
-  assert.equal(filterOptions("").length, 7);
+  assert.equal(filterOptions("").length, BLOCK_OPTIONS.length);
   assert.deepEqual(filterOptions("data").map((o) => o.type), ["table"]);
 });
 
@@ -114,4 +114,22 @@ test("parseData rejects backups with malformed notes", () => {
   assert.equal(parseData(JSON.stringify({ ...good, notes: [{ id: "x", title: "t" }] })).ok, false);
   assert.equal(parseData(JSON.stringify({ folders: [], notes: [] })).ok, false);
   assert.equal(parseData("not json").ok, false);
+});
+
+test("new block shortcuts", () => {
+  assert.deepEqual(applyShortcut("### Hi"), { type: "h3", text: "Hi" });
+  assert.deepEqual(applyShortcut("1. one"), { type: "numbered", text: "one" });
+  assert.deepEqual(applyShortcut("> said"), { type: "quote", text: "said" });
+  assert.deepEqual(applyShortcut("---"), { type: "divider", text: "" });
+  assert.deepEqual(applyShortcut("```"), { type: "code", text: "" });
+  assert.equal(splitBlock([newBlock("numbered", "ab")], 0, 1).blocks[1].type, "numbered");
+  assert.equal(backspaceAtStart([newBlock("divider"), newBlock("text", "x")], 1), null);
+});
+
+test("parseData fills in missing text instead of rejecting", () => {
+  const d = seed();
+  delete (d.notes[0].blocks[0] as { text?: string }).text;
+  const r = parseData(JSON.stringify(d));
+  assert.equal(r.ok, true);
+  assert.equal(r.data.notes[0].blocks[0].text, "");
 });
