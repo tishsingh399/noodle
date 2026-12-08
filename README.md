@@ -4,6 +4,8 @@
 
 A quiet notes app for people who think in blocks. Pages inside pages, tables with real columns, and a slash menu for everything. No account, no server: your notes stay in your browser.
 
+**[Try it in your browser →](https://tishsingh399.github.io/noodle/)** Nothing to install, and your notes stay on your device.
+
 ## What it does
 
 - **Type `/` for anything**: headings, to-dos, bullets, sub-pages and tables. Start typing to filter.

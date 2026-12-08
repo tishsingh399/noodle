@@ -14,7 +14,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Noodle",
-  description: "Fast notes with blocks",
+  description: "A quiet, local-first notes app. Everything stays in your browser.",
+  manifest: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/manifest.webmanifest`,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

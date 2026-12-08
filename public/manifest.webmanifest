@@ -1,0 +1,11 @@
+{
+  "name": "Noodle",
+  "short_name": "Noodle",
+  "description": "A quiet, local-first notes app. Everything stays in your browser.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#1d1d1f",
+  "theme_color": "#ffffff",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
