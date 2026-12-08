@@ -1,0 +1,45 @@
+<p align="center"><img src="public/noodle-logo.svg" alt="Noodle" width="480"></p>
+
+# Noodle
+
+A quiet notes app for people who think in blocks. Pages inside pages, tables with real columns, and a slash menu for everything. No account, no server: your notes stay in your browser.
+
+## What it does
+
+- **Type `/` for anything**: headings, to-dos, bullets, sub-pages and tables. Start typing to filter.
+- **Markdown shortcuts**: `#` heading, `##` smaller heading, `[]` to-do, `-` bullet.
+- **Pages inside pages**, with breadcrumbs however deep you go.
+- **Tables** with text, number, checkbox and date columns. Sort any column, and open any row as its own page (`⌘↵`).
+- **Folders and search** across every note (`⌘K`).
+- **Keyboard first**: `⌥N` new note, `⌘⇧↑` / `⌘⇧↓` move a block.
+
+## Privacy
+
+Noodle has no backend. Notes are saved in your browser's `localStorage` on your own device. Nothing is sent anywhere. That also means notes don't sync between browsers or devices, and clearing site data deletes them.
+
+## Run it
+
+Needs Node.js 20 or newer.
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm test         # unit tests for the block logic
+```
+
+To run it as a local app, build once and serve it:
+
+```bash
+npm run build
+npm start -- -p 4117
+```
+
+Notes are tied to the address you open, so keep using the same host and port.
+
+## Built with
+
+Next.js, React and Tailwind CSS. Type is Geist.
+
+## Licence
+
+MIT © 2026 Tina Singh
