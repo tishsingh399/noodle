@@ -16,13 +16,14 @@
   --banner: #e9f6d6;
   --input-line: #8f8d86;
   color-scheme: light;
-  /* The navigation rail stays dark in both themes. */
-  --rail: #161617;
-  --rail-fg: #ececec;
-  --rail-muted: #a9a8a3;
-  --rail-line: #2e2e31;
-  --rail-hover: #242426;
-  --rail-selected: #26300c;
+  /* The navigation rail follows the theme; its accent is a dark olive in light mode, since lime text on a light rail is unreadable. */
+  --rail: #f3f2ef;
+  --rail-fg: #1d1d1f;
+  --rail-muted: #6a6964;
+  --rail-line: #dcdad4;
+  --rail-hover: #e8e7e2;
+  --rail-selected: #e6f9a6;
+  --rail-accent: #3b5200;
 }
 
 /* Dark when the system asks for it, unless the person picked light; or when they picked dark. */
@@ -42,6 +43,13 @@
     --danger: #d9453a;
     --banner: #243009;
     --input-line: #5a5a5e;
+    --rail: #161617;
+    --rail-fg: #ececec;
+    --rail-muted: #a9a8a3;
+    --rail-line: #2e2e31;
+    --rail-hover: #242426;
+    --rail-selected: #26300c;
+    --rail-accent: #c6f432;
     color-scheme: dark;
   }
 }
@@ -60,6 +68,13 @@
   --danger: #d9453a;
   --banner: #243009;
   --input-line: #5a5a5e;
+  --rail: #161617;
+  --rail-fg: #ececec;
+  --rail-muted: #a9a8a3;
+  --rail-line: #2e2e31;
+  --rail-hover: #242426;
+  --rail-selected: #26300c;
+  --rail-accent: #c6f432;
   color-scheme: dark;
 }
 
@@ -84,6 +99,7 @@
   --color-rail-line: var(--rail-line);
   --color-rail-hover: var(--rail-hover);
   --color-rail-selected: var(--rail-selected);
+  --color-rail-accent: var(--rail-accent);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -99,5 +115,5 @@ body {
   outline-offset: 2px;
 }
 .rail :focus-visible {
-  outline-color: var(--brand);
+  outline-color: var(--rail-accent);
 }

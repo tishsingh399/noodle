@@ -16,7 +16,11 @@ type Props = {
   onRenamePage: (id: string, title: string) => void;
 };
 
-const cellInput = "w-full bg-transparent px-2 py-1.5 text-sm outline-none focus:bg-hover";
+// Width per column type; inputs get size 1 so they never widen a column on their own.
+const COL_W: Partial<Record<ColumnType, string>> = { checkbox: "min-w-28", number: "min-w-24", date: "min-w-40" };
+// The title column stays in view while a wide table scrolls sideways.
+const PIN = "sticky left-0 z-10 shadow-[1px_0_0_var(--line)]";
+const cellInput = "w-full min-w-0 bg-transparent px-2 py-1.5 text-sm outline-none focus:bg-hover";
 
 export default function DatabaseBlock({ db, notes, onChange, onDelete, onOpenPage, onCreatePage, onRenamePage }: Props) {
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -49,13 +53,13 @@ export default function DatabaseBlock({ db, notes, onChange, onDelete, onOpenPag
   return (
     <div className="my-2 w-full">
       <div className="overflow-x-auto rounded-md border border-line">
-        <table className="w-full border-collapse text-left">
+        <table className="w-max min-w-full border-separate border-spacing-0 text-left [&_tbody_tr:not(:last-child)_td]:border-b [&_td]:border-line [&_th]:border-b [&_th]:border-line">
           <thead>
-            <tr className="border-b border-line bg-sidebar">
+            <tr className="bg-sidebar">
               {db.columns.map((c) => (
-                <th key={c.id} scope="col" className="relative min-w-36 border-r border-line p-0 font-normal">
+                <th key={c.id} scope="col" className={`border-r p-0 font-normal ${c.id === titleCol?.id ? `${PIN} min-w-56 bg-sidebar` : `relative ${COL_W[c.type] ?? "min-w-40"}`}`}>
                   <div className="flex items-center">
-                    <input
+                    <input size={1}
                       aria-label={`Column name: ${c.name}`}
                       value={c.name}
                       onChange={(e) => patchColumn(c.id, { name: e.target.value })}
@@ -115,17 +119,17 @@ export default function DatabaseBlock({ db, notes, onChange, onDelete, onOpenPag
           </thead>
           <tbody>
             {rows.map((r, k) => (
-              <tr key={r.id} className="group/row border-b border-line last:border-b-0">
+              <tr key={r.id} className="group/row">
                 {db.columns.map((c) => {
                   const v = r.cells[c.id];
                   const label = `${c.name}, row ${k + 1}`;
                   const page = pageOf(r);
                   if (c.id === titleCol?.id) {
                     return (
-                      <td key={c.id} className="border-r border-line p-0">
+                      <td key={c.id} className={`${PIN} border-r bg-panel p-0`}>
                         <div className="flex items-center">
                           {page && <span aria-hidden className="pl-2 text-sm">📄</span>}
-                          <input
+                          <input size={1}
                             aria-label={label}
                             value={page ? page.title : typeof v === "string" ? v : ""}
                             // A linked row's name is its page's title; renaming the page writes back here.
@@ -152,7 +156,7 @@ export default function DatabaseBlock({ db, notes, onChange, onDelete, onOpenPag
                           <input type="checkbox" aria-label={label} checked={v === true} onChange={(e) => setCell(r.id, c.id, e.target.checked)} className="h-4 w-4 accent-accent" />
                         </div>
                       ) : (
-                        <input
+                        <input size={1}
                           aria-label={label}
                           type={c.type === "number" ? "number" : c.type === "date" ? "date" : "text"}
                           value={typeof v === "string" ? v : ""}

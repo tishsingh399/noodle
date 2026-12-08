@@ -268,7 +268,7 @@ export default function NotesApp() {
   const folderName = folderId === ALL ? "All notes" : data.folders.find((f) => f.id === folderId)?.name ?? "Notes";
   const folderIcon = (name: string): IconName => (name === TEMPLATES ? "template" : name === DAILY ? "daily" : "folder");
   const railItem = (on: boolean) =>
-    `flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm ${on ? "bg-rail-selected text-brand ring-1 ring-inset ring-brand/50" : "text-rail-fg hover:bg-rail-hover"}`;
+    `flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm ${on ? "bg-rail-selected text-rail-accent ring-1 ring-inset ring-rail-accent/40" : "text-rail-fg hover:bg-rail-hover"}`;
   const pickTheme = (t: Theme) => {
     setTheme(t);
     try {
@@ -279,8 +279,8 @@ export default function NotesApp() {
 
   return (
     <div className="grid h-screen grid-cols-[232px_1fr] overflow-hidden">
-      <aside className="rail flex min-h-0 flex-col gap-1 overflow-y-auto bg-rail p-3 text-rail-fg" aria-label="Navigation">
-        <div className="flex items-center gap-2 px-2 pb-3 pt-1 text-brand">
+      <aside className="rail flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-rail-line bg-rail p-3 text-rail-fg" aria-label="Navigation">
+        <div className="flex items-center gap-2 px-2 pb-3 pt-1 text-rail-accent">
           <svg aria-hidden width="28" height="20" viewBox="138 76 133 88"><path d="M140.5 131C152.5 131 149.5 79 172.5 79C195.5 79 192.5 135 204.5 135C216.5 135 213.5 79 236.5 79C259.5 79 256.5 131 268.5 131V157C245.5 157 248.5 105 236.5 105C224.5 105 227.5 161 204.5 161C181.5 161 184.5 105 172.5 105C160.5 105 163.5 157 140.5 157V131Z" fill="currentColor" /></svg>
           <span className="text-xl font-semibold tracking-tight">Noodle</span>
         </div>
@@ -309,7 +309,7 @@ export default function NotesApp() {
               >
                 <Icon name={f.id === ALL ? "notes" : folderIcon(f.name)} />
                 <span className="truncate">{f.name}</span>
-                <span className={`ml-auto text-xs ${on ? "text-brand" : "text-rail-muted"}`}>{count(f.id)}</span>
+                <span className={`ml-auto text-xs ${on ? "text-rail-accent" : "text-rail-muted"}`}>{count(f.id)}</span>
               </button>
             );
           })}
