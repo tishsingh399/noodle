@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { listedNotes, syncRowTitle, unlinkPage, type Note, changeColumnType, convertCell, newDatabase, removeColumn, sortedRows, moveBlock, applyShortcut, backspaceAtStart, filterOptions, newBlock, parseData, slashQuery, splitBlock } from "./notes.ts";
+import { listedNotes, syncRowTitle, unlinkPage, type Note, changeColumnType, convertCell, newDatabase, removeColumn, sortedRows, moveBlock, applyShortcut, backspaceAtStart, filterOptions, newBlock, parseData, seed, slashQuery, splitBlock } from "./notes.ts";
 
 test("slash query only for a lone command", () => {
   assert.equal(slashQuery("/"), "");
@@ -106,4 +106,12 @@ test("row pages: title sync, listing and unlinking", () => {
   assert.equal(unlinked.blocks[0].db!.rows.length, 1);
   assert.equal(unlinked.blocks[0].db!.rows[0].pageId, undefined);
   assert.deepEqual(listedNotes([unlinked, child]).map((n) => n.id), ["p", "child"]);
+});
+
+test("parseData rejects backups with malformed notes", () => {
+  const good = seed();
+  assert.equal(parseData(JSON.stringify(good)).ok, true);
+  assert.equal(parseData(JSON.stringify({ ...good, notes: [{ id: "x", title: "t" }] })).ok, false);
+  assert.equal(parseData(JSON.stringify({ folders: [], notes: [] })).ok, false);
+  assert.equal(parseData("not json").ok, false);
 });

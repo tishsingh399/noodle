@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Editor from "./Editor";
 import { STORAGE_KEY, listedNotes, newBlock, noteSearchText, notePreview, parseData, syncRowTitle, uid, unlinkPage, type Data, type Note } from "@/lib/notes";
 
@@ -78,6 +78,29 @@ export default function NotesApp() {
     setNewFolder(null);
   };
 
+  const download = (d: Data, name: string) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }));
+    a.download = `${name}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  // Restoring replaces everything, so the current notes are downloaded and kept in storage first.
+  const restore = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !data) return;
+    const { data: backup, ok } = parseData(await file.text());
+    if (!ok) return alert("That file isn't a Noodle backup, so nothing was changed.");
+    if (!confirm(`Replace the notes in this browser with the ${backup.notes.length} ${backup.notes.length === 1 ? "note" : "notes"} in the backup? A copy of your current notes downloads first.`)) return;
+    download(data, "noodle-before-restore");
+    localStorage.setItem(`${STORAGE_KEY}:before-restore-${Date.now()}`, JSON.stringify(data));
+    setData(backup);
+    setFolderId(ALL);
+    setNoteId([...backup.notes].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null);
+  };
+
   // Browsers keep ⌘N for new windows, so new note is ⌥N.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -139,6 +162,15 @@ export default function NotesApp() {
             className="mt-1 rounded-md border border-line bg-panel px-2 py-1 text-sm outline-none focus:border-accent"
           />
         )}
+        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2">
+          <button onClick={() => download(data, "noodle-backup")} className="rounded-md px-2 py-1.5 text-left text-sm text-muted hover:bg-hover">
+            Back up notes
+          </button>
+          <label className="cursor-pointer rounded-md px-2 py-1.5 text-sm text-muted hover:bg-hover focus-within:ring-2 focus-within:ring-accent">
+            Restore from backup
+            <input type="file" accept=".json,application/json" onChange={restore} className="sr-only" />
+          </label>
+        </div>
       </aside>
 
       <section className="flex min-h-0 flex-col border-r border-line" aria-label="Notes">

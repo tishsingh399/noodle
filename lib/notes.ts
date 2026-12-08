@@ -109,12 +109,21 @@ export function seed(): Data {
   return { folders: [folder], notes: [{ id: uid(), title: "Welcome", folderId: folder.id, parentId: null, blocks, updatedAt: Date.now() }] };
 }
 
+const str = (v: unknown) => typeof v === "string";
+/** Shape check for saved data and backup files, so a bad file can't crash the app. */
+export function isData(d: unknown): d is Data {
+  const x = d as Data;
+  return Array.isArray(x?.folders) && x.folders.length > 0 && x.folders.every((f) => str(f?.id) && str(f?.name))
+    && Array.isArray(x?.notes) && x.notes.every((n) => str(n?.id) && str(n?.title) && str(n?.folderId) && Array.isArray(n?.blocks)
+      && n.blocks.every((b) => str(b?.id) && str(b?.type) && str(b?.text)));
+}
+
 /** Reads saved data. `ok: false` means saved data existed but was unreadable, so the caller should back it up. */
 export function parseData(raw: string | null): { data: Data; ok: boolean } {
   if (!raw) return { data: seed(), ok: true };
   try {
     const d = JSON.parse(raw);
-    if (Array.isArray(d?.folders) && d.folders.length && Array.isArray(d?.notes)) return { data: d as Data, ok: true };
+    if (isData(d)) return { data: d, ok: true };
   } catch {}
   return { data: seed(), ok: false };
 }

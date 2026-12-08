@@ -17,7 +17,7 @@ A quiet notes app for people who think in blocks. Pages inside pages, tables wit
 
 ## Privacy
 
-Noodle has no backend. Notes are saved in your browser's `localStorage` on your own device. Nothing is sent anywhere. That also means notes don't sync between browsers or devices, and clearing site data deletes them.
+Noodle has no backend. Notes are saved in your browser's `localStorage` on your own device. Nothing is sent anywhere. That also means notes don't sync between browsers or devices, and clearing site data deletes them. Use **Back up notes** (bottom of the sidebar) to download everything as a file, and **Restore from backup** to load it in any browser.
 
 ## Run it
 
