@@ -76,3 +76,22 @@ test("Notion ids come off folder names on import", () => {
   const { data } = importMarkdown({ folders: [{ id: "x", name: "Notes" }], notes: [] }, [{ path: "Work 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d/Plan.md", text: "hi" }], "Notion");
   assert.deepEqual(data.folders.map((f) => f.name), ["Notes", "Work"]);
 });
+
+test("readZip refuses a zip that unpacks past the limit", async () => {
+  const { readZip } = await import("./unzip.ts");
+  const dir = mkdtempSync(join(tmpdir(), "noodle-"));
+  writeFileSync(join(dir, "big.md"), Buffer.alloc(3 * 1024 * 1024, 97));
+  execFileSync("zip", ["-q", "b.zip", "big.md"], { cwd: dir });
+  const { readFileSync } = await import("node:fs");
+  const b = readFileSync(join(dir, "b.zip"));
+  const ab = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+  await assert.rejects(readZip(ab, 0, { left: 1024 * 1024 }), /too large/);
+  assert.equal((await readZip(ab)).length, 1);
+});
+
+test("backups with a malformed table are refused", async () => {
+  const { parseData, seed, newBlock } = await import("./notes.ts");
+  const d = seed();
+  d.notes[0].blocks.push({ ...newBlock("table"), db: { columns: "x", rows: [] } as never });
+  assert.equal(parseData(JSON.stringify(d)).ok, false);
+});

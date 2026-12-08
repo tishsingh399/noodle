@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Editor from "./Editor";
+import Icon, { type IconName } from "./Icon";
 import GraphView from "./GraphView";
 import CommandPalette, { type Command } from "./CommandPalette";
 import { STORAGE_KEY, listedNotes, newBlock, noteSearchText, notePreview, parseData, syncRowTitle, uid, unlinkPage, type Data, type Note } from "@/lib/notes";
@@ -9,13 +10,15 @@ import { exportMarkdown, importMarkdown } from "@/lib/markdown";
 import { makeZip } from "@/lib/zip";
 import { readZip } from "@/lib/unzip";
 import { demoData } from "@/lib/demo";
-import { TEMPLATES, copyTemplate, dailyNote, ensureFolder, isoDay, templatesIn } from "@/lib/templates";
+import { DAILY, TEMPLATES, copyTemplate, dailyNote, ensureFolder, isoDay, templatesIn } from "@/lib/templates";
 
 // ?demo opens a sample workspace in its own storage slot, so a visitor's real notes are never touched.
 // Bump the version when the sample content changes, so returning visitors see the new demo.
 const DEMO_KEY = "notes-app:demo-v3";
 
 const ALL = "all";
+const THEME_KEY = "noodle:theme";
+type Theme = "light" | "dark" | "system";
 
 export default function NotesApp() {
   const [data, setData] = useState<Data | null>(null);
@@ -27,6 +30,7 @@ export default function NotesApp() {
   const [notice, setNotice] = useState("");
   const [view, setView] = useState<"note" | "graph">("note");
   const [palette, setPalette] = useState(false);
+  const [theme, setTheme] = useState<Theme>("system");
   const [key, setKey] = useState(STORAGE_KEY);
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
@@ -46,9 +50,20 @@ export default function NotesApp() {
     if (!ok && raw) localStorage.setItem(`${k}:unreadable-${Date.now()}`, raw);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage only exists after mount
     setKey(k);
+    try {
+      const t = localStorage.getItem(THEME_KEY);
+      if (t === "light" || t === "dark") setTheme(t);
+    } catch {}
     setData(data);
     setNoteId([...data.notes].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null);
   }, []);
+
+  // The chosen theme lives on <html>, where the stylesheet reads it.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "system") delete root.dataset.theme;
+    else root.dataset.theme = theme;
+  }, [theme]);
 
   // Works offline after the first visit (production builds only, so dev reloads stay fresh).
   useEffect(() => {
@@ -250,133 +265,165 @@ export default function NotesApp() {
   const listed = listedNotes(data.notes);
   const count = (fid: string) => listed.filter((n) => fid === ALL || n.folderId === fid).length;
 
+  const folderName = folderId === ALL ? "All notes" : data.folders.find((f) => f.id === folderId)?.name ?? "Notes";
+  const folderIcon = (name: string): IconName => (name === TEMPLATES ? "template" : name === DAILY ? "daily" : "folder");
+  const railItem = (on: boolean) =>
+    `flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm ${on ? "bg-rail-selected text-brand ring-1 ring-inset ring-brand/50" : "text-rail-fg hover:bg-rail-hover"}`;
+  const pickTheme = (t: Theme) => {
+    setTheme(t);
+    try {
+      if (t === "system") localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, t);
+    } catch {}
+  };
+
   return (
-    <div className="grid h-screen grid-cols-[220px_300px_1fr] overflow-hidden">
-      <aside className="flex flex-col gap-1 border-r border-line bg-sidebar p-3" aria-label="Folders">
-        <button
-          onClick={() => setPalette(true)}
-          className="mb-1 flex items-center justify-between rounded-md border border-line bg-panel px-2 py-1.5 text-left text-sm text-muted hover:text-foreground"
-        >
-          Find or do anything <kbd className="font-sans text-xs">⌘K</kbd>
+    <div className="grid h-screen grid-cols-[232px_1fr] overflow-hidden">
+      <aside className="rail flex min-h-0 flex-col gap-1 overflow-y-auto bg-rail p-3 text-rail-fg" aria-label="Navigation">
+        <div className="flex items-center gap-2 px-2 pb-3 pt-1 text-brand">
+          <svg aria-hidden width="28" height="20" viewBox="138 76 133 88"><path d="M140.5 131C152.5 131 149.5 79 172.5 79C195.5 79 192.5 135 204.5 135C216.5 135 213.5 79 236.5 79C259.5 79 256.5 131 268.5 131V157C245.5 157 248.5 105 236.5 105C224.5 105 227.5 161 204.5 161C181.5 161 184.5 105 172.5 105C160.5 105 163.5 157 140.5 157V131Z" fill="currentColor" /></svg>
+          <span className="text-xl font-semibold tracking-tight">Noodle</span>
+        </div>
+        <button onClick={() => setPalette(true)} className="flex items-center gap-2.5 rounded-md border border-rail-line px-2.5 py-1.5 text-left text-sm hover:bg-rail-hover">
+          <Icon name="search" /> Find anything <kbd className="ml-auto font-sans text-xs text-rail-muted">⌘K</kbd>
         </button>
-        <button
-          aria-current={view === "graph"}
-          onClick={() => setView((v) => (v === "graph" ? "note" : "graph"))}
-          className={`rounded-md px-2 py-1.5 text-left text-sm ${view === "graph" ? "bg-selected font-medium" : "hover:bg-hover"}`}
-        >
-          Graph view
+        <button onClick={() => createNote()} className="flex items-center gap-2.5 rounded-md bg-brand px-2.5 py-1.5 text-left text-sm font-medium text-[#1d1d1f] hover:brightness-105">
+          <Icon name="plus" /> New note <kbd className="ml-auto font-sans text-xs opacity-70">⌥N</kbd>
         </button>
-        <h2 className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">Folders</h2>
-        {[{ id: ALL, name: "All notes" }, ...data.folders].map((f) => (
-          <button
-            key={f.id}
-            aria-current={folderId === f.id}
-            onClick={() => { setFolderId(f.id); setQuery(""); }}
-            className={`flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm ${folderId === f.id ? "bg-selected font-medium" : "hover:bg-hover"}`}
-          >
-            <span className="truncate">{f.name}</span>
-            <span className="text-xs text-muted">{count(f.id)}</span>
+        <nav aria-label="Views and folders" className="mt-2 flex flex-col gap-0.5">
+          <button aria-current={view === "graph" ? "page" : undefined} onClick={() => setView((v) => (v === "graph" ? "note" : "graph"))} className={railItem(view === "graph")}>
+            <Icon name="graph" /> Graph view
           </button>
-        ))}
-        {newFolder === null ? (
-          <button onClick={() => setNewFolder("")} className="mt-1 rounded-md px-2 py-1.5 text-left text-sm text-muted hover:bg-hover">
-            + New folder
+          <button onClick={openToday} className={railItem(false)}>
+            <Icon name="daily" /> Today&apos;s note <kbd className="ml-auto font-sans text-xs text-rail-muted">⌥D</kbd>
           </button>
-        ) : (
-          <input
-            autoFocus
-            aria-label="Folder name"
-            placeholder="Folder name"
-            value={newFolder}
-            onChange={(e) => setNewFolder(e.target.value)}
-            onBlur={() => addFolder(newFolder)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") addFolder(newFolder);
-              if (e.key === "Escape") setNewFolder(null);
-            }}
-            className="mt-1 rounded-md border border-line bg-panel px-2 py-1 text-sm outline-none focus:border-accent"
-          />
-        )}
-        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2 text-sm text-muted">
-          <p role="status" className="px-2 empty:hidden">{notice}</p>
+          <h2 className="px-2.5 pb-1 pt-4 font-mono text-[11px] uppercase tracking-wider text-rail-muted">Your folders</h2>
+          {[{ id: ALL, name: "All notes" }, ...data.folders].map((f) => {
+            const on = view === "note" && folderId === f.id;
+            return (
+              <button
+                key={f.id}
+                aria-current={on ? "page" : undefined}
+                onClick={() => { setFolderId(f.id); setQuery(""); setView("note"); }}
+                className={railItem(on)}
+              >
+                <Icon name={f.id === ALL ? "notes" : folderIcon(f.name)} />
+                <span className="truncate">{f.name}</span>
+                <span className={`ml-auto text-xs ${on ? "text-brand" : "text-rail-muted"}`}>{count(f.id)}</span>
+              </button>
+            );
+          })}
+          {newFolder === null ? (
+            <button onClick={() => setNewFolder("")} className={railItem(false) + " text-rail-muted"}>
+              <Icon name="plus" /> New folder
+            </button>
+          ) : (
+            <input
+              autoFocus
+              aria-label="Folder name"
+              placeholder="Folder name"
+              value={newFolder}
+              onChange={(e) => setNewFolder(e.target.value)}
+              onBlur={() => addFolder(newFolder)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") addFolder(newFolder);
+                if (e.key === "Escape") setNewFolder(null);
+              }}
+              className="mt-1 rounded-md border border-rail-muted bg-rail-hover px-2.5 py-1.5 text-sm text-rail-fg outline-none placeholder:text-rail-muted"
+            />
+          )}
+        </nav>
+
+        <div className="mt-auto flex flex-col gap-2 pt-4 text-sm">
+          <p role="status" className="px-2.5 text-rail-fg empty:hidden">{notice}</p>
           <details className="group">
-            <summary className="cursor-pointer list-none rounded-md px-2 py-1.5 hover:bg-hover">
-              <span aria-hidden className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Import &amp; export
+            <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 hover:bg-rail-hover">
+              <Icon name="transfer" /> Import &amp; export
+              <span aria-hidden className="ml-auto text-rail-muted transition-transform group-open:rotate-90">›</span>
             </summary>
-            <div className="flex flex-col gap-1 pl-3 pt-1">
-              <button onClick={() => save(new Blob([makeZip(exportMarkdown(data))], { type: "application/zip" }), "noodle-markdown", "zip")} className="rounded-md px-2 py-1.5 text-left hover:bg-hover">
-                Export as Markdown
-              </button>
-              <button onClick={() => zipRef.current?.click()} className="rounded-md px-2 py-1.5 text-left hover:bg-hover">Import from Notion (.zip)</button>
-              <button onClick={() => folderRef.current?.click()} className="rounded-md px-2 py-1.5 text-left hover:bg-hover">Import Obsidian vault or folder</button>
-              <button onClick={() => filesRef.current?.click()} className="rounded-md px-2 py-1.5 text-left hover:bg-hover">Import Markdown files</button>
-              <button onClick={() => download(data, "noodle-backup")} className="rounded-md px-2 py-1.5 text-left hover:bg-hover">
-                Back up everything
-              </button>
-              <button onClick={() => restoreRef.current?.click()} className="rounded-md px-2 py-1.5 text-left hover:bg-hover">Restore from backup</button>
+            <div className="flex flex-col gap-0.5 pl-7 pt-1 text-rail-fg">
+              <button onClick={() => zipRef.current?.click()} className="rounded-md px-2 py-1.5 text-left hover:bg-rail-hover">Import from Notion (.zip)</button>
+              <button onClick={() => folderRef.current?.click()} className="rounded-md px-2 py-1.5 text-left hover:bg-rail-hover">Import Obsidian vault or folder</button>
+              <button onClick={() => filesRef.current?.click()} className="rounded-md px-2 py-1.5 text-left hover:bg-rail-hover">Import Markdown files</button>
+              <button onClick={() => save(new Blob([makeZip(exportMarkdown(data))], { type: "application/zip" }), "noodle-markdown", "zip")} className="rounded-md px-2 py-1.5 text-left hover:bg-rail-hover">Export as Markdown</button>
+              <button onClick={() => download(data, "noodle-backup")} className="rounded-md px-2 py-1.5 text-left hover:bg-rail-hover">Back up everything</button>
+              <button onClick={() => restoreRef.current?.click()} className="rounded-md px-2 py-1.5 text-left hover:bg-rail-hover">Restore from backup</button>
             </div>
           </details>
           <input ref={zipRef} type="file" hidden accept=".zip,application/zip" onChange={importZip} />
           <input ref={folderRef} type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => importFiles(e, true)} />
           <input ref={filesRef} type="file" hidden multiple accept=".md,.markdown,text/markdown" onChange={(e) => importFiles(e, false)} />
           <input ref={restoreRef} type="file" hidden accept=".json,application/json" onChange={restore} />
+
+          <div role="group" aria-label="Theme" className="mx-2.5 flex rounded-md border border-rail-line p-0.5">
+            {(["light", "dark", "system"] as const).map((t) => (
+              <button
+                key={t}
+                aria-pressed={theme === t}
+                title={t === "system" ? "Match my system" : `${t[0].toUpperCase()}${t.slice(1)}`}
+                onClick={() => pickTheme(t)}
+                className={`flex flex-1 items-center justify-center gap-1 rounded px-1.5 py-1 text-xs ${theme === t ? "bg-rail-hover text-rail-fg" : "text-rail-muted hover:text-rail-fg"}`}
+              >
+                <Icon name={t === "light" ? "sun" : t === "dark" ? "moon" : "system"} size={14} />
+                <span>{t === "system" ? "Auto" : t[0].toUpperCase() + t.slice(1)}</span>
+              </button>
+            ))}
+          </div>
+          <p className="px-2.5 pb-1 text-xs text-rail-muted">Your notes stay on this device.</p>
         </div>
       </aside>
 
-      <section className="flex min-h-0 flex-col border-r border-line" aria-label="Notes">
-        <div className="flex items-center gap-2 p-3">
-          <input
-            type="search"
-            aria-label="Search all notes"
-            placeholder="Search notes"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="min-w-0 flex-1 rounded-md bg-hover px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent"
-          />
-          <button
-            onClick={() => createNote()}
-            title="New note (⌥N)"
-            aria-label="New note"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-lg hover:bg-hover"
-          >
-            ✎
-          </button>
-        </div>
-        <ul className="flex-1 overflow-y-auto px-2 pb-2">
-          {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">{query ? "No matches" : "No notes yet. Press ⌥N."}</li>}
-          {list.map((n) => (
-            <li key={n.id}>
-              <button
-                onClick={() => openNote(n.id)}
-                aria-current={n.id === noteId}
-                className={`w-full rounded-md px-3 py-2.5 text-left ${n.id === noteId ? "bg-selected" : "hover:bg-hover"}`}
-              >
-                <div className="truncate text-sm font-semibold">{n.title || "New note"}</div>
-                <div className="flex gap-2 text-xs text-muted">
-                  <span className="shrink-0">{new Date(n.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}</span>
-                  <span className="truncate">{notePreview(n)}</span>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <main className="min-h-0 bg-panel">
+      <div className="flex min-h-0 min-w-0 flex-col">
+        {key === DEMO_KEY && (
+          <section aria-label="Demo" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-banner px-4 py-2 text-sm">
+            <span className="rounded border border-current px-1.5 py-0.5 font-mono text-[11px] tracking-wider">DEMO</span>
+            <span className="min-w-0 flex-1">Edit anything. Changes stay in this demo, separate from your own notes.</span>
+            <button className="flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10" onClick={() => { setData(demoData()); setView("note"); setFolderId(ALL); }}>
+              <Icon name="reset" size={16} /> Reset demo
+            </button>
+            <a className="rounded-full bg-brand px-3.5 py-1.5 font-medium text-[#1d1d1f] hover:brightness-105" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`}>Start your own</a>
+          </section>
+        )}
         {saveFailed && (
           <p role="alert" className="bg-danger px-4 py-2 text-sm text-white">
             Couldn&apos;t save: browser storage is full. Recent changes may be lost if you close this tab.
           </p>
         )}
-        {key === DEMO_KEY && (
-          <p className="flex items-center justify-between gap-3 border-b border-line bg-selected px-4 py-2 text-sm">
-            <span>You&apos;re in the demo. Edit anything: it stays in this demo, apart from your own notes.</span>
-            <span className="flex shrink-0 gap-4">
-              <button className="underline underline-offset-4" onClick={() => { setData(demoData()); setView("note"); setFolderId(ALL); }}>Reset demo</button>
-              <a className="font-medium underline underline-offset-4" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`}>Start your own</a>
-            </span>
-          </p>
-        )}
+        <div className="flex min-h-0 flex-1">
+          {view === "note" && (
+            <section className="flex w-[300px] shrink-0 flex-col border-r border-line bg-background" aria-labelledby="list-title">
+              <div className="px-4 pb-3 pt-4">
+                <h2 id="list-title" className="truncate text-2xl font-semibold tracking-tight">{query ? "Search" : folderName}</h2>
+                <p className="font-mono text-xs text-muted">{list.length} {list.length === 1 ? "note" : "notes"}</p>
+                <input
+                  type="search"
+                  aria-label="Search all notes"
+                  placeholder="Search notes"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="mt-3 w-full rounded-md border border-input-line bg-panel px-3 py-1.5 text-sm outline-none placeholder:text-muted"
+                />
+                <p className="mt-4 font-mono text-[11px] uppercase tracking-wider text-muted">Last edited ↓</p>
+              </div>
+              <ul className="flex-1 overflow-y-auto px-2 pb-2">
+                {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">{query ? "No matches" : "No notes here yet. Press ⌥N."}</li>}
+                {list.map((n) => (
+                  <li key={n.id}>
+                    <button
+                      onClick={() => openNote(n.id)}
+                      aria-current={n.id === noteId ? "page" : undefined}
+                      className={`w-full rounded-lg px-3 py-2.5 text-left ${n.id === noteId ? "bg-selected" : "hover:bg-hover"}`}
+                    >
+                      <div className="truncate text-[15px] font-semibold">{n.title || "New note"}</div>
+                      <div className="line-clamp-2 text-sm text-muted">{notePreview(n)}</div>
+                      <div className="mt-1 font-mono text-[11px] text-muted">{new Date(n.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}</div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <main className="min-h-0 min-w-0 flex-1 bg-panel">
         {view === "graph" ? (
           <GraphView data={data} onOpen={openNote} />
         ) : note ? (
@@ -398,7 +445,9 @@ export default function NotesApp() {
         ) : (
           <div className="grid h-full place-items-center text-sm text-muted">Select a note or press ⌥N</div>
         )}
-      </main>
+          </main>
+        </div>
+      </div>
 
       <CommandPalette
         open={palette}

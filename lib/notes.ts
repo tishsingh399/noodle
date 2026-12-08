@@ -125,12 +125,16 @@ export function seed(): Data {
 }
 
 const str = (v: unknown) => typeof v === "string";
+const isDb = (db: Database) =>
+  Array.isArray(db?.columns) && db.columns.every((c) => str(c?.id) && str(c?.name) && str(c?.type))
+  && Array.isArray(db?.rows) && db.rows.every((r) => str(r?.id) && typeof r?.cells === "object" && r.cells !== null);
+
 /** Shape check for saved data and backup files, so a bad file can't crash the app. */
 export function isData(d: unknown): d is Data {
   const x = d as Data;
   return Array.isArray(x?.folders) && x.folders.length > 0 && x.folders.every((f) => str(f?.id) && str(f?.name))
     && Array.isArray(x?.notes) && x.notes.every((n) => str(n?.id) && str(n?.title) && str(n?.folderId) && Array.isArray(n?.blocks)
-      && n.blocks.every((b) => str(b?.id) && str(b?.type) && str(b?.text)));
+      && n.blocks.every((b) => str(b?.id) && str(b?.type) && str(b?.text) && (b.db === undefined || isDb(b.db))));
 }
 
 /** Reads saved data. `ok: false` means saved data existed but was unreadable, so the caller should back it up. */

@@ -279,6 +279,7 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
 
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-2xl px-12 pb-40 pt-10">
+          <h1 className="sr-only">{note.title || "Untitled"}</h1>
           <input
             aria-label="Note title"
             className="mb-4 w-full bg-transparent text-4xl font-bold outline-none placeholder:text-faint"
@@ -370,17 +371,16 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
                     {notes.find((n) => n.id === b.pageId)?.title || "Untitled"}
                   </button>
                 ) : b.type === "divider" ? (
-                  <div
-                    role="separator"
-                    tabIndex={0}
-                    aria-label="Divider. Press Backspace to remove"
-                    className="w-full rounded py-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  <button
+                    type="button"
+                    aria-label="Divider. Press Backspace or Delete to remove it"
+                    className="w-full rounded py-3"
                     onKeyDown={(e) => {
                       if (e.key === "Backspace" || e.key === "Delete") removeBlock(i);
                     }}
                   >
-                    <hr className="border-line" />
-                  </div>
+                    <hr aria-hidden className="border-line" />
+                  </button>
                 ) : b.type === "table" && b.db ? (
                   <DatabaseBlock
                     db={b.db}
