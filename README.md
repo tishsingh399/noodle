@@ -4,7 +4,7 @@
 
 A quiet notes app for people who think in blocks. Pages inside pages, tables with real columns, and a slash menu for everything. No account, no server: your notes stay in your browser.
 
-**[Try it in your browser →](https://tishsingh399.github.io/noodle/)** Nothing to install, and your notes stay on your device.
+**[Try it in your browser →](https://tishsingh399.github.io/noodle/)** · **[See the live demo →](https://tishsingh399.github.io/noodle/?demo)** Nothing to install, and your notes stay on your device. The demo keeps its sample notes separate from yours.
 
 ## What it does
 
@@ -14,6 +14,9 @@ A quiet notes app for people who think in blocks. Pages inside pages, tables wit
 - **`[[Links]]` between notes**: click one to open (or create) that note; each note lists what links to it.
 - **Your notes are portable**: export everything as Markdown (opens as an Obsidian vault), or import Markdown files and folders from Obsidian or Notion.
 - **Works offline** and installs as an app from your browser.
+- **`⌘K` finds anything**: jump to any note by title or text, or run a command (new note, graph, import, export, back up).
+- **Graph view**: every note as a dot, grouped by folder; solid lines for pages inside pages, dashed for `[[links]]`. Lists notes nothing links to and links that point nowhere.
+- **Import from Notion** straight from its export `.zip` (Markdown & CSV), or an **Obsidian vault** folder.
 - **Pages inside pages**, with breadcrumbs however deep you go.
 - **Tables** with text, number, checkbox and date columns. Sort any column, and open any row as its own page (`⌘↵`).
 - **Folders and search** across every note (`⌘K`).

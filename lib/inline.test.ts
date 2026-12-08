@@ -22,3 +22,7 @@ test("toggleWrap wraps and unwraps", () => {
 });
 
 test("wikiTargets", () => assert.deepEqual(wikiTargets("a [[One]] b [[Two ]]"), ["One", "Two"]));
+
+test("a stray [[ before a link doesn't swallow it", () => {
+  assert.deepEqual(wikiTargets("type [[ then [[Weekend plan]]"), ["Weekend plan"]);
+});

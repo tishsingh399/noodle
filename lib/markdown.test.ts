@@ -58,3 +58,21 @@ test("zip opens with unzip", () => {
   assert.match(execFileSync("unzip", ["-t", zip]).toString(), /No errors detected/);
   assert.equal(execFileSync("unzip", ["-p", zip, "b.md"]).toString(), "x");
 });
+
+test("readZip opens deflated zips, including a zip inside a zip", async () => {
+  const { readZip } = await import("./unzip.ts");
+  const dir = mkdtempSync(join(tmpdir(), "noodle-"));
+  writeFileSync(join(dir, "Page 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d.md"), "# Page\n\n" + "words ".repeat(200));
+  execFileSync("zip", ["-q", "inner.zip", "Page 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d.md"], { cwd: dir });
+  execFileSync("zip", ["-q", "outer.zip", "inner.zip"], { cwd: dir });
+  const { readFileSync } = await import("node:fs");
+  const b = readFileSync(join(dir, "outer.zip"));
+  const files = await readZip(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  assert.equal(files.length, 1);
+  assert.match(new TextDecoder().decode(files[0].data), /^# Page\n\nwords words/);
+});
+
+test("Notion ids come off folder names on import", () => {
+  const { data } = importMarkdown({ folders: [{ id: "x", name: "Notes" }], notes: [] }, [{ path: "Work 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d/Plan.md", text: "hi" }], "Notion");
+  assert.deepEqual(data.folders.map((f) => f.name), ["Notes", "Work"]);
+});

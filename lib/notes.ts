@@ -1,5 +1,7 @@
 // Data model: a note is a list of blocks, each with its own id; a sub-page is a block that points to another note.
 
+import { parseInline } from "./inline.ts";
+
 export type BlockType = "text" | "h1" | "h2" | "h3" | "todo" | "bullet" | "numbered" | "quote" | "callout" | "code" | "divider" | "page" | "table";
 export type Block = { id: string; type: BlockType; text: string; checked?: boolean; pageId?: string; db?: Database };
 
@@ -102,7 +104,8 @@ export function noteSearchText(n: Note) {
 }
 
 export function notePreview(n: Note) {
-  const text = n.blocks.find((b) => b.text.trim())?.text;
+  const raw = n.blocks.find((b) => b.text.trim())?.text;
+  const text = raw && parseInline(raw).map((x) => x.text).join("");
   const cell = n.blocks.flatMap((b) => b.db?.rows.flatMap((r) => Object.values(r.cells)) ?? []).find((c) => typeof c === "string" && c.trim());
   return text ?? (cell as string | undefined) ?? "No additional text";
 }

@@ -143,7 +143,7 @@ export function markdownToNote(md: string, fallbackTitle: string): { title: stri
 export function importMarkdown(data: Data, files: { path: string; text: string }[], fallbackFolder: string): { data: Data; count: number } {
   const folders: Folder[] = [...data.folders];
   const folderFor = (path: string) => {
-    const top = path.includes("/") ? path.split("/")[0] : fallbackFolder;
+    const top = path.includes("/") ? path.split("/")[0].replace(NOTION_ID, "").trim() : fallbackFolder;
     let f = folders.find((x) => x.name.toLowerCase() === top.toLowerCase());
     if (!f) folders.push((f = { id: uid(), name: top }));
     return f.id;

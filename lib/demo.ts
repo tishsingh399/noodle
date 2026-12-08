@@ -1,0 +1,113 @@
+// Sample workspace for ?demo: shows every block, inline style, [[link]], sub-page and a database in one place.
+import { uid, type Block, type BlockType, type Column, type Data, type Note } from "./notes.ts";
+
+const b = (type: BlockType, text = "", extra: Partial<Block> = {}): Block => ({ id: uid(), type, text, ...extra });
+
+export function demoData(): Data {
+  const personal = { id: uid(), name: "Personal" };
+  const work = { id: uid(), name: "Studio" };
+  const reading = { id: uid(), name: "Reading" };
+  const ids = Object.fromEntries(
+    ["welcome", "weekend", "packing", "launch", "brand", "landing", "ideas", "reads", "atomic", "design", "rest", "recipes", "ramen", "designread"].map((k) => [k, uid()]),
+  );
+  const t = Date.now();
+  const note = (key: string, title: string, folderId: string, blocks: Block[], parentId: string | null = null, ago = 0): Note =>
+    ({ id: ids[key], title, folderId, parentId, blocks, updatedAt: t - ago * 3_600_000 });
+
+  const cols: Column[] = [
+    { id: uid(), name: "Title", type: "text" },
+    { id: uid(), name: "Author", type: "text" },
+    { id: uid(), name: "Pages", type: "number" },
+    { id: uid(), name: "Finished", type: "checkbox" },
+    { id: uid(), name: "Started", type: "date" },
+  ];
+  const row = (pageId: string | undefined, ...v: (string | boolean)[]) => ({ id: uid(), pageId, cells: Object.fromEntries(cols.map((c, i) => [c.id, v[i]])) });
+
+  return {
+    folders: [personal, work, reading],
+    notes: [
+      note("welcome", "Welcome to Noodle", personal.id, [
+        b("text", "This is a **demo workspace**. Click around, type anywhere, break things. It all stays in this demo."),
+        b("callout", "Press ⌘K to jump to any note or run a command. Open **Graph view** (top left) to see how these notes connect."),
+        b("h2", "Try these"),
+        b("todo", "Type / on an empty line to pick a block", { checked: true }),
+        b("todo", "Select some words and press ⌘B, ⌘I or ⌘⇧H"),
+        b("todo", "Type [[ and a note's name to link it, like [[Weekend plan]]"),
+        b("todo", "Open the database in [[Reading list]] and sort a column"),
+        b("h3", "Bring your notes"),
+        b("text", "Import & export (bottom left) takes a Notion export `.zip`, an Obsidian vault, or plain Markdown files. Export gives you Markdown back, any time."),
+        b("divider"),
+        b("quote", "Notes that stay yours, with pages inside pages and tables that sort themselves."),
+      ], null, 0),
+
+      note("weekend", "Weekend plan", personal.id, [
+        b("h2", "Saturday"),
+        b("numbered", "Farmers market before 10"),
+        b("numbered", "Ramen from [[Recipes]] for dinner"),
+        b("numbered", "Finish ~~two~~ one chapter of [[Atomic Habits]]"),
+        b("h2", "Sunday"),
+        b("bullet", "Long walk, no phone"),
+        b("bullet", "==Pack for the trip== (list below)"),
+        b("page", "", { pageId: ids.packing }),
+      ], null, 2),
+      note("packing", "Packing list", personal.id, [
+        b("todo", "Charger and adapter", { checked: true }),
+        b("todo", "Rain jacket"),
+        b("todo", "The book from [[Reading list]]"),
+      ], ids.weekend, 3),
+
+      note("launch", "Noodle launch", work.id, [
+        b("callout", "Ship date: **5 January**. Everything below is the plan."),
+        b("h2", "Workstreams"),
+        b("page", "", { pageId: ids.brand }),
+        b("page", "", { pageId: ids.landing }),
+        b("h2", "Open questions"),
+        b("bullet", "Free tier forever, paid for sync? See [[Ideas inbox]]"),
+        b("bullet", "Which Notion users switch first?"),
+      ], null, 1),
+      note("brand", "Brand", work.id, [
+        b("text", "Ink `#1d1d1f`, lime `#c6f432`, one squiggle. Nothing else."),
+        b("code", ":root {\n  --ink: #1d1d1f;\n  --lime: #c6f432;\n}"),
+      ], ids.launch, 5),
+      note("landing", "Landing page", work.id, [
+        b("todo", "Hero with falling blocks", { checked: true }),
+        b("todo", "Accessibility pass", { checked: true }),
+        b("todo", "Live demo link (you're in it)"),
+        b("text", "Reference: [[Brand]]"),
+      ], ids.launch, 4),
+      note("ideas", "Ideas inbox", work.id, [
+        b("bullet", "Daily notes with one shortcut"),
+        b("bullet", "Templates for meetings and trips"),
+        b("bullet", "Pixel mascot that greets you each morning"),
+        b("bullet", "Sync as the paid plan, encrypted end to end"),
+        b("text", "Related: [[Noodle launch]], [[Design reading]]"),
+      ], null, 6),
+
+      note("reads", "Reading list", reading.id, [
+        b("text", "Click a row's ↗ to open the book as its own page. Sort any column."),
+        { ...b("table"), db: { columns: cols, rows: [
+          row(ids.atomic, "Atomic Habits", "James Clear", "320", true, "2026-10-02"),
+          row(ids.design, "The Design of Everyday Things", "Don Norman", "368", false, "2026-11-14"),
+          row(ids.rest, "Rest", "Alex Pang", "304", false, ""),
+        ] } },
+        b("text", ""),
+      ], null, 8),
+      note("atomic", "Atomic Habits", reading.id, [
+        b("quote", "You do not rise to the level of your goals. You fall to the level of your systems."),
+        b("text", "Linked from [[Weekend plan]]: one chapter a weekend is a system."),
+      ], ids.reads, 9),
+      note("design", "The Design of Everyday Things", reading.id, [
+        b("text", "Notes for [[Design reading]]."),
+        b("bullet", "Affordances vs *signifiers*"),
+      ], ids.reads, 10),
+      note("rest", "Rest", reading.id, [b("text", "Not started yet.")], ids.reads, 11),
+      note("recipes", "Recipes", personal.id, [b("page", "", { pageId: ids.ramen })], null, 12),
+      note("ramen", "Quick ramen", personal.id, [
+        b("numbered", "Soft-boil eggs, 6½ minutes"),
+        b("numbered", "Miso + butter + a splash of soy"),
+        b("numbered", "Noodles, 3 minutes. Obviously."),
+      ], ids.recipes, 13),
+      note("designread", "Design reading", reading.id, [b("text", "A note with nothing linking out, so the graph shows a quiet corner.")], null, 14),
+    ],
+  };
+}

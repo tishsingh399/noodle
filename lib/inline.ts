@@ -7,7 +7,7 @@ export type Span =
 
 // shortcut: no nesting (bold inside a link shows its stars); upgrade to a real Markdown parser if people need nesting.
 const RE =
-  /`([^`]+)`|\*\*(.+?)\*\*|==(.+?)==|~~(.+?)~~|(?<![*\w])\*(?!\s)([^*]+?)\*(?!\*)|\[\[([^\]]+)\]\]|\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)|((?:https?:\/\/)[^\s<>]+[^\s<>.,;:!?)\]'"])/g;
+  /`([^`]+)`|\*\*(.+?)\*\*|==(.+?)==|~~(.+?)~~|(?<![*\w])\*(?!\s)([^*]+?)\*(?!\*)|\[\[([^[\]]+)\]\]|\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)|((?:https?:\/\/)[^\s<>]+[^\s<>.,;:!?)\]'"])/g;
 
 export function parseInline(text: string): Span[] {
   const out: Span[] = [];
@@ -41,4 +41,4 @@ export function toggleWrap(text: string, start: number, end: number, mark: strin
 }
 
 /** Wiki links like [[Title]] anywhere in a note's text. */
-export const wikiTargets = (text: string) => [...text.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1].trim());
+export const wikiTargets = (text: string) => [...text.matchAll(/\[\[([^[\]]+)\]\]/g)].map((m) => m[1].trim());
