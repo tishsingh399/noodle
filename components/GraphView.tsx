@@ -26,7 +26,11 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
     return () => ro.disconnect();
   }, []);
 
-  const graph = useMemo(() => buildGraph(data), [data]);
+  // Templates are blueprints, not notes, so they stay out of the graph.
+  const graph = useMemo(() => {
+    const tpl = data.folders.find((f) => f.name.toLowerCase() === "templates")?.id;
+    return buildGraph(tpl ? { ...data, notes: data.notes.filter((n) => n.folderId !== tpl) } : data);
+  }, [data]);
   const color = useMemo(() => new Map(data.folders.map((f, i) => [f.id, HUES[i % HUES.length]])), [data.folders]);
   const title = useMemo(() => new Map(data.notes.map((n) => [n.id, n.title || "Untitled"])), [data.notes]);
 
@@ -194,7 +198,7 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
 
         <h2 className="mb-1 mt-5 text-xs font-semibold uppercase tracking-wide text-muted">Folders</h2>
         <ul>
-          {data.folders.map((f) => (
+          {data.folders.filter((f) => graph.nodes.some((n) => n.folderId === f.id)).map((f) => (
             <li key={f.id}>
               <button
                 aria-pressed={onlyFolder === f.id}
