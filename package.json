@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test lib/"
+    "test": "node --test lib/*.test.ts"
   },
   "dependencies": {
     "next": "16.5.1",
