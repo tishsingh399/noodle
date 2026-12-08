@@ -7,8 +7,9 @@ export function demoData(): Data {
   const personal = { id: uid(), name: "Personal" };
   const work = { id: uid(), name: "Studio" };
   const reading = { id: uid(), name: "Reading" };
+  const templates = { id: uid(), name: "Templates" };
   const ids = Object.fromEntries(
-    ["welcome", "weekend", "packing", "launch", "brand", "landing", "ideas", "reads", "atomic", "design", "rest", "recipes", "ramen", "designread"].map((k) => [k, uid()]),
+    ["welcome", "weekend", "packing", "launch", "brand", "landing", "ideas", "reads", "atomic", "design", "rest", "recipes", "ramen", "designread", "tdaily", "tmeet"].map((k) => [k, uid()]),
   );
   const t = Date.now();
   const note = (key: string, title: string, folderId: string, blocks: Block[], parentId: string | null = null, ago = 0): Note =>
@@ -24,7 +25,7 @@ export function demoData(): Data {
   const row = (pageId: string | undefined, ...v: (string | boolean)[]) => ({ id: uid(), pageId, cells: Object.fromEntries(cols.map((c, i) => [c.id, v[i]])) });
 
   return {
-    folders: [personal, work, reading],
+    folders: [personal, work, reading, templates],
     notes: [
       note("welcome", "Welcome to Noodle", personal.id, [
         b("text", "This is a **demo workspace**. Click around, type anywhere, break things. It all stays in this demo."),
@@ -34,6 +35,7 @@ export function demoData(): Data {
         b("todo", "Select some words and press ⌘B, ⌘I or ⌘⇧H"),
         b("todo", "Type [[ and a note's name to link it, like [[Weekend plan]]"),
         b("todo", "Open the database in [[Reading list]] and sort a column"),
+        b("todo", "Press ⌥D for today's note: it starts from the Daily template"),
         b("h3", "Bring your notes"),
         b("text", "Import & export (bottom left) takes a Notion export `.zip`, an Obsidian vault, or plain Markdown files. Export gives you Markdown back, any time."),
         b("divider"),
@@ -107,6 +109,22 @@ export function demoData(): Data {
         b("numbered", "Miso + butter + a splash of soy"),
         b("numbered", "Noodles, 3 minutes. Obviously."),
       ], ids.recipes, 13),
+      note("tdaily", "Daily", templates.id, [
+        b("h2", "{{date}}"),
+        b("todo", "One thing that matters today"),
+        b("todo", "Something small and kind"),
+        b("h3", "Notes"),
+        b("text", ""),
+      ], null, 20),
+      note("tmeet", "Meeting", templates.id, [
+        b("callout", "**{{title}}**, {{date}} at {{time}}"),
+        b("h3", "Agenda"),
+        b("numbered", ""),
+        b("h3", "Decisions"),
+        b("bullet", ""),
+        b("h3", "Next steps"),
+        b("todo", ""),
+      ], null, 21),
       note("designread", "Design reading", reading.id, [b("text", "A note with nothing linking out, so the graph shows a quiet corner.")], null, 14),
     ],
   };

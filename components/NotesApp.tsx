@@ -9,9 +9,11 @@ import { exportMarkdown, importMarkdown } from "@/lib/markdown";
 import { makeZip } from "@/lib/zip";
 import { readZip } from "@/lib/unzip";
 import { demoData } from "@/lib/demo";
+import { TEMPLATES, copyTemplate, dailyNote, ensureFolder, isoDay, templatesIn } from "@/lib/templates";
 
 // ?demo opens a sample workspace in its own storage slot, so a visitor's real notes are never touched.
-const DEMO_KEY = "notes-app:demo";
+// Bump the version when the sample content changes, so returning visitors see the new demo.
+const DEMO_KEY = "notes-app:demo-v2";
 
 const ALL = "all";
 
@@ -101,6 +103,36 @@ export default function NotesApp() {
     setNoteId(null);
   };
 
+  const openToday = () => {
+    if (!data) return;
+    const r = dailyNote(data);
+    if (r.data !== data) setData(r.data);
+    openNote(r.id);
+  };
+
+  const fromTemplate = (t: Note) => {
+    if (!data) return;
+    const here = folderId !== ALL && folderId !== t.folderId ? folderId : data.folders.find((f) => f.id !== t.folderId)?.id;
+    const id = uid();
+    const title = `${t.title || "Untitled"} ${isoDay()}`;
+    setData((d) => d && { ...d, notes: [...d.notes, { id, title, folderId: here ?? t.folderId, parentId: null, blocks: copyTemplate(t, d.notes, title), updatedAt: Date.now() }] });
+    openNote(id);
+  };
+
+  const insertTemplate = (t: Note, into: Note) => {
+    const kept = into.blocks.at(-1)?.type === "text" && !into.blocks.at(-1)!.text ? into.blocks.slice(0, -1) : into.blocks;
+    updateNote(into.id, { blocks: [...kept, ...copyTemplate(t, data?.notes ?? [], into.title)] });
+  };
+
+  const newTemplate = () => {
+    if (!data) return;
+    const r = ensureFolder(data, TEMPLATES);
+    const id = uid();
+    setData({ ...r.data, notes: [...r.data.notes, { id, title: "", folderId: r.folder.id, parentId: null, blocks: [newBlock("text", "Write the template here. {{date}}, {{time}} and {{title}} fill themselves in.")], updatedAt: Date.now() }] });
+    setFolderId(r.folder.id);
+    openNote(id);
+  };
+
   const addFolder = (name: string) => {
     if (!name.trim()) return setNewFolder(null);
     const id = uid();
@@ -178,6 +210,9 @@ export default function NotesApp() {
       } else if (e.altKey && e.code === "KeyN") {
         e.preventDefault();
         createNote();
+      } else if (e.altKey && e.code === "KeyD") {
+        e.preventDefault();
+        openToday();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -195,6 +230,14 @@ export default function NotesApp() {
   const note = data.notes.find((n) => n.id === noteId) ?? null;
   const commands: Command[] = [
     { id: "new", label: "New note", hint: "⌥N", keywords: "create add", run: () => createNote() },
+    { id: "today", label: "Today's note", hint: "⌥D", keywords: "daily journal date", run: openToday },
+    ...templatesIn(data).flatMap((t): Command[] => [
+      { id: `tnew-${t.id}`, label: `New note from template: ${t.title || "Untitled"}`, keywords: "template", run: () => fromTemplate(t) },
+      ...(note && view === "note" && note.id !== t.id
+        ? [{ id: `tins-${t.id}`, label: `Insert template into this note: ${t.title || "Untitled"}`, keywords: "template", run: () => insertTemplate(t, note) }]
+        : []),
+    ]),
+    { id: "tpl", label: "New template", keywords: "template create", run: newTemplate },
     { id: "graph", label: "Open graph view", keywords: "map links connections", run: () => setView("graph") },
     { id: "notion", label: "Import from Notion", hint: ".zip", keywords: "notion import zip", run: () => zipRef.current?.click() },
     { id: "obsidian", label: "Import Obsidian vault or folder", keywords: "obsidian vault folder import", run: () => folderRef.current?.click() },
@@ -328,7 +371,10 @@ export default function NotesApp() {
         {key === DEMO_KEY && (
           <p className="flex items-center justify-between gap-3 border-b border-line bg-selected px-4 py-2 text-sm">
             <span>You&apos;re in the demo. Edit anything: it stays in this demo, apart from your own notes.</span>
-            <a className="shrink-0 font-medium underline underline-offset-4" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`}>Start your own</a>
+            <span className="flex shrink-0 gap-4">
+              <button className="underline underline-offset-4" onClick={() => { setData(demoData()); setView("note"); setFolderId(ALL); }}>Reset demo</button>
+              <a className="font-medium underline underline-offset-4" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`}>Start your own</a>
+            </span>
           </p>
         )}
         {view === "graph" ? (
