@@ -146,10 +146,14 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
           <h1 className="text-xl font-semibold tracking-tight">Graph</h1>
           <label className="flex items-center gap-2 text-sm">
             <span className="sr-only">Show folder</span>
-            <select value={folder} onChange={(e) => setFolder(e.target.value)} className="rounded-md border border-input-line bg-panel px-2.5 py-1.5 text-sm">
+            {/* Native select for its accessible popup; appearance-none so the arrow gets proper room instead of hugging the edge. */}
+            <span className="relative">
+            <select value={folder} onChange={(e) => setFolder(e.target.value)} className="appearance-none rounded-md border border-input-line bg-panel py-1.5 pl-3 pr-9 text-sm">
               <option value="all">All folders</option>
               {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
+            <Icon name="chevron" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
+            </span>
           </label>
           <p className="font-mono text-xs text-muted">
             {folder === "all" ? `${graph.nodes.length} notes` : `${shown} of ${graph.nodes.length} notes`} · {graph.links.length} connections

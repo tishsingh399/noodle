@@ -17,7 +17,16 @@ type Props = {
 };
 
 // Width per column type; inputs get size 1 so they never widen a column on their own.
-const COL_W: Partial<Record<ColumnType, string>> = { checkbox: "min-w-28", number: "min-w-24", date: "min-w-40" };
+const COL_W: Partial<Record<ColumnType, string>> = { checkbox: "w-28", number: "w-24", date: "w-40" };
+// Text column: max-w-2xl (672px) with px-12 (48px) in Editor. The table's scroll area spans the editor's full width.
+const GUTTER = "max(48px, (100cqw - 672px) / 2 + 48px)";
+const BREAKOUT = {
+  width: "100cqw",
+  marginLeft: `calc(-1 * ${GUTTER})`,
+  paddingLeft: GUTTER,
+  paddingRight: "48px",
+  "--text-w": "min(576px, 100cqw - 96px)",
+} as React.CSSProperties;
 // The title column stays in view while a wide table scrolls sideways.
 const PIN = "sticky left-0 z-10 shadow-[1px_0_0_var(--line)]";
 const cellInput = "w-full min-w-0 bg-transparent px-2 py-1.5 text-sm outline-none focus:bg-hover";
@@ -52,12 +61,14 @@ export default function DatabaseBlock({ db, notes, onChange, onDelete, onOpenPag
 
   return (
     <div className="my-2 w-full">
-      <div className="overflow-x-auto rounded-md border border-line">
-        <table className="w-max min-w-full border-separate border-spacing-0 text-left [&_tbody_tr:not(:last-child)_td]:border-b [&_td]:border-line [&_th]:border-b [&_th]:border-line">
+      {/* Like Notion, a wide table runs past the text column to the page edges (the editor is an inline-size container),
+          while its left edge stays lined up with the text. */}
+      <div className="overflow-x-auto" style={BREAKOUT}>
+        <table className="w-max min-w-[var(--text-w)] table-fixed rounded-md border border-line border-separate border-spacing-0 text-left [&_tbody_tr:not(:last-child)_td]:border-b [&_td]:border-line [&_th]:border-b [&_th]:border-line">
           <thead>
             <tr className="bg-sidebar">
               {db.columns.map((c) => (
-                <th key={c.id} scope="col" className={`border-r p-0 font-normal ${c.id === titleCol?.id ? `${PIN} min-w-56 bg-sidebar` : `relative ${COL_W[c.type] ?? "min-w-40"}`}`}>
+                <th key={c.id} scope="col" className={`border-r p-0 font-normal ${c.id === titleCol?.id ? `${PIN} w-64 bg-sidebar` : `relative ${COL_W[c.type] ?? "w-44"}`}`}>
                   <div className="flex items-center">
                     <input size={1}
                       aria-label={`Column name: ${c.name}`}

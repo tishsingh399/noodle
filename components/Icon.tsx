@@ -10,6 +10,7 @@ const PATHS = {
   transfer: "M12 4v10m0-10-4 4m4-4 4 4M5 15v4h14v-4",
   reset: "M5 12a7 7 0 1 0 2-4.9M5 4v4h4",
   arrow: "M5 12h14m-5-5 5 5-5 5",
+  chevron: "m6 9 6 6 6-6",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   minus: "M5 12h14",
   check: "m5 12.5 4.5 4.5L19 7.5",

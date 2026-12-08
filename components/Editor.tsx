@@ -277,7 +277,7 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="@container flex-1 overflow-y-auto">
         <div className="mx-auto max-w-2xl px-12 pb-40 pt-10">
           <h1 className="sr-only">{note.title || "Untitled"}</h1>
           <input
