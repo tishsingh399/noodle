@@ -1,4 +1,5 @@
 // Markdown in and out. Files follow Obsidian conventions ([[links]], > [!callouts]) so a Noodle export opens as a vault.
+import { drawingSvg } from "./drawing.ts";
 import { newBlock, newDatabase, newRow, uid, type Block, type Data, type Folder, type Note } from "./notes.ts";
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
@@ -24,6 +25,7 @@ export function noteToMarkdown(note: Note, name: (id?: string) => string): strin
         case "callout": return ["> [!tip]", ...b.text.split("\n").map((l) => `> ${l}`)].join("\n");
         case "code": return "```\n" + b.text + "\n```";
         case "divider": return "---";
+        case "drawing": return b.drawing ? drawingSvg(b.drawing) : "";
         case "page": return `[[${name(b.pageId)}]]`;
         case "table": {
           if (!b.db) return "";

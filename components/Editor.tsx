@@ -2,6 +2,8 @@
 
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import DatabaseBlock from "./DatabaseBlock";
+import DrawingBlock from "./DrawingBlock";
+import { newDrawing } from "@/lib/drawing";
 import {
   newDatabase,
   BLOCK_OPTIONS, applyShortcut, backspaceAtStart, filterOptions, moveBlock, newBlock, slashQuery, splitBlock,
@@ -34,6 +36,7 @@ const TEXT_STYLE: Record<BlockType, string> = {
   divider: "",
   page: "",
   table: "",
+  drawing: "",
 };
 
 // Wrappers that give quotes, callouts and code their shape around the text box.
@@ -129,6 +132,12 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
       const after = newBlock();
       pending.current = { id: after.id, caret: 0 };
       setBlocks([...blocks.slice(0, i), { ...b, type: "divider", text: "" }, after, ...blocks.slice(i + 1)]);
+      return;
+    }
+    if (type === "drawing") {
+      const after = newBlock();
+      pending.current = { id: after.id, caret: 0 };
+      setBlocks([...blocks.slice(0, i), { ...b, type: "drawing", text: "", drawing: newDrawing() }, after, ...blocks.slice(i + 1)]);
       return;
     }
     if (type === "table") {
@@ -381,6 +390,8 @@ export default function Editor({ note, notes, onChange, onOpen, onCreateChild, o
                   >
                     <hr aria-hidden className="border-line" />
                   </button>
+                ) : b.type === "drawing" && b.drawing ? (
+                  <DrawingBlock drawing={b.drawing} onChange={(drawing) => patchBlock(i, { drawing })} onDelete={() => removeBlock(i)} />
                 ) : b.type === "table" && b.db ? (
                   <DatabaseBlock
                     db={b.db}

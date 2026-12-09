@@ -1,9 +1,10 @@
 // Data model: a note is a list of blocks, each with its own id; a sub-page is a block that points to another note.
 
 import { parseInline } from "./inline.ts";
+import { isDrawing, type Drawing } from "./drawing.ts";
 
-export type BlockType = "text" | "h1" | "h2" | "h3" | "todo" | "bullet" | "numbered" | "quote" | "callout" | "code" | "divider" | "page" | "table";
-export type Block = { id: string; type: BlockType; text: string; checked?: boolean; pageId?: string; db?: Database };
+export type BlockType = "text" | "h1" | "h2" | "h3" | "todo" | "bullet" | "numbered" | "quote" | "callout" | "code" | "divider" | "page" | "table" | "drawing";
+export type Block = { id: string; type: BlockType; text: string; checked?: boolean; pageId?: string; db?: Database; drawing?: Drawing };
 
 export type ColumnType = "text" | "number" | "checkbox" | "date";
 export type Column = { id: string; name: string; type: ColumnType };
@@ -40,6 +41,7 @@ export const BLOCK_OPTIONS: { type: BlockType; label: string; hint: string; keyw
   { type: "divider", label: "Divider", hint: "A line between sections", keywords: "divider rule line hr ---" },
   { type: "page", label: "Page", hint: "A note inside this note", keywords: "subpage child nested" },
   { type: "table", label: "Database", hint: "Table with typed columns", keywords: "table grid spreadsheet" },
+  { type: "drawing", label: "Drawing", hint: "Sketch with a pen, felt-tip or highlighter", keywords: "draw sketch pen felt marker highlighter doodle canvas" },
 ];
 
 export function filterOptions(query: string) {
@@ -86,8 +88,8 @@ export function backspaceAtStart(blocks: Block[], i: number): { blocks: Block[];
   }
   if (i === 0) return null;
   const prev = blocks[i - 1];
-  if (prev.type === "page" || prev.type === "table" || prev.type === "divider") {
-    // Never merge text into a sub-page link, a database or a divider; only drop an empty line.
+  if (prev.type === "page" || prev.type === "table" || prev.type === "divider" || prev.type === "drawing") {
+    // Never merge text into a sub-page link, a database, a divider or a drawing; only drop an empty line.
     return b.text ? null : { blocks: blocks.filter((_, j) => j !== i), focus: prev.id, caret: 0 };
   }
   const merged = { ...prev, text: prev.text + b.text };
@@ -134,7 +136,7 @@ export function isData(d: unknown): d is Data {
   const x = d as Data;
   return Array.isArray(x?.folders) && x.folders.length > 0 && x.folders.every((f) => str(f?.id) && str(f?.name))
     && Array.isArray(x?.notes) && x.notes.every((n) => str(n?.id) && str(n?.title) && str(n?.folderId) && Array.isArray(n?.blocks)
-      && n.blocks.every((b) => str(b?.id) && str(b?.type) && str(b?.text) && (b.db === undefined || isDb(b.db))));
+      && n.blocks.every((b) => str(b?.id) && str(b?.type) && str(b?.text) && (b.db === undefined || isDb(b.db)) && (b.drawing === undefined || isDrawing(b.drawing))));
 }
 
 /** Reads saved data. `ok: false` means saved data existed but was unreadable, so the caller should back it up. */

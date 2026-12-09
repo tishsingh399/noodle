@@ -18,6 +18,7 @@ A quiet notes app for people who think in blocks. Pages inside pages, tables wit
 - **Graph view**: every note as a dot, grouped by folder; solid lines for pages inside pages, dashed for `[[links]]`. Lists notes nothing links to and links that point nowhere.
 - **Daily notes and templates**: `⌥D` opens today's note. Any note in a **Templates** folder is a template: start a note from it or insert it with `⌘K`; `{{date}}`, `{{time}}` and `{{title}}` fill themselves in. A template named "Daily" shapes every daily note.
 - **Import from Notion** straight from its export `.zip` (Markdown & CSV), or an **Obsidian vault** folder.
+- **Draw in your notes**: type `/draw` for a sketch area with a pen, felt-tip, highlighter and eraser in five colours. Works with a mouse, finger or stylus; `⌘Z` undoes a stroke. Drawings export to Markdown as SVG.
 - **Pages inside pages**, with breadcrumbs however deep you go.
 - **Tables** with text, number, checkbox and date columns. Sort any column, and open any row as its own page (`⌘↵`).
 - **Folders and search** across every note (`⌘K`).
