@@ -160,7 +160,12 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
             <span className="flex items-center gap-1.5"><svg aria-hidden width="22" height="2"><line x1="0" y1="1" x2="22" y2="1" stroke="currentColor" strokeWidth="1.5" /></svg>page inside a page</span>
             <span className="flex items-center gap-1.5"><svg aria-hidden width="22" height="2"><line x1="0" y1="1" x2="22" y2="1" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 3" /></svg>[[link]]</span>
           </div>
-          <Button variant="outline" size="sm" pill onClick={() => setView(layout.box)} className="ml-auto">
+          <div className="ml-auto flex items-center gap-1" role="group" aria-label="Zoom">
+            <IconButton label="Zoom out" size="sm" onClick={() => zoomBy(1.25)}><Icon name="minus" size={16} /></IconButton>
+            <span className="w-11 text-center font-mono text-xs">{zoom}%</span>
+            <IconButton label="Zoom in" size="sm" onClick={() => zoomBy(0.8)}><Icon name="plus" size={16} /></IconButton>
+          </div>
+          <Button variant="outline" size="sm" pill onClick={() => setView(layout.box)}>
             <Icon slot="start" name="fit" size={15} /> Fit to screen
           </Button>
         </div>
@@ -249,12 +254,7 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
               );
             })}
           </svg>
-          <p className="pointer-events-none absolute bottom-3 left-5 right-40 text-xs text-muted">Drag to explore · select a note to follow its connections · double-click to open</p>
-          <div className="absolute bottom-2 right-4 flex items-center gap-1 rounded-full border border-line bg-panel px-1 py-0.5" role="group" aria-label="Zoom">
-            <IconButton label="Zoom out" size="sm" onClick={() => zoomBy(1.25)}><Icon name="minus" size={16} /></IconButton>
-            <span className="w-11 text-center font-mono text-xs">{zoom}%</span>
-            <IconButton label="Zoom in" size="sm" onClick={() => zoomBy(0.8)}><Icon name="plus" size={16} /></IconButton>
-          </div>
+          <p className="pointer-events-none absolute bottom-3 left-5 right-5 text-xs text-muted">Drag to explore · select a note to follow its connections · double-click to open</p>
         </div>
       </div>
 
