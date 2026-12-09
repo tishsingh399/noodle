@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawingSvg, imageHeight, inkOrder, isDrawing, pathD, touches, type Stroke } from "./drawing.ts";
+import { drawingSvg, imageHeight, inkOrder, isDrawing, pathD, strokeD, touches, type Stroke } from "./drawing.ts";
 
 const s: Stroke = { pen: "felt", color: "red", points: [0, 0, 10, 10, 20, 0, 30, 10] };
 
@@ -51,4 +51,26 @@ test("an image fills the width and sits under the strokes in the SVG", () => {
   assert.equal(imageHeight(image), 336);
   const svg = drawingSvg({ height: 336, strokes: [s], image });
   assert.ok(svg.indexOf("<image") < svg.indexOf("<path"));
+});
+
+test("annotation marks: arrow, box and text", () => {
+  const arrow: Stroke = { pen: "arrow", color: "red", points: [0, 0, 100, 0] };
+  const box: Stroke = { pen: "box", color: "blue", points: [10, 10, 60, 40] };
+  const label: Stroke = { pen: "text", color: "ink", points: [5, 5], text: "a<b & \"c\"" };
+  assert.equal(strokeD(box), "M10 10H60V40H10Z");
+  assert.match(strokeD(arrow), /^M0 0L100 0M\d+ -?\d+L100 0L\d+ -?\d+$/);
+  // eraser hits the line between points, and a box only on its edges
+  assert.equal(touches(arrow, 50, 2, 1), true);
+  assert.equal(touches(box, 35, 25, 4), false);
+  assert.equal(touches(box, 60, 25, 1), true);
+  assert.equal(touches(label, 20, 12, 0), true);
+  assert.equal(isDrawing({ height: 320, strokes: [arrow, box, label] }), true);
+  assert.equal(isDrawing({ height: 320, strokes: [{ ...arrow, points: [0, 0, 1, 1, 2, 2] }] }), false);
+  assert.equal(isDrawing({ height: 320, strokes: [{ ...label, text: "" }] }), false);
+  assert.equal(isDrawing({ height: 320, strokes: [{ ...label, text: 5 }] }), false);
+  assert.equal(isDrawing({ height: 320, strokes: [{ ...s, text: "x" }] }), false);
+  // label text is escaped in the exported SVG
+  const svg = drawingSvg({ height: 100, strokes: [label] });
+  assert.match(svg, />a&#60;b &#38; &#34;c&#34;<\/text>/);
+  assert.doesNotMatch(svg, /a<b/);
 });
