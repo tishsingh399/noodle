@@ -17,6 +17,7 @@ const PATHS = {
   sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
   moon: "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z",
   system: "M4 5h16v11H4ZM9 20h6M12 16v4",
+  panel: "M4 5h16v14H4ZM9.5 5v14",
 } as const;
 
 export type IconName = keyof typeof PATHS;

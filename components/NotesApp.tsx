@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Editor from "./Editor";
 import Icon, { type IconName } from "./Icon";
-import { Alert, Badge, Button, SegmentedControl, TextInput } from "@clementine-ds/react";
+import { Alert, Badge, Button, IconButton, SegmentedControl, TextInput } from "@clementine-ds/react";
 import GraphView from "./GraphView";
 import CommandPalette, { type Command } from "./CommandPalette";
 import { STORAGE_KEY, listedNotes, newBlock, noteSearchText, notePreview, parseData, syncRowTitle, uid, unlinkPage, type Data, type Note } from "@/lib/notes";
@@ -19,6 +19,8 @@ const DEMO_KEY = "notes-app:demo-v3";
 
 const ALL = "all";
 const THEME_KEY = "noodle:theme";
+const LAYOUT_KEY = "noodle:layout";
+type Hidden = { rail: boolean; list: boolean };
 type Theme = "light" | "dark" | "system";
 const THEME_OPTIONS = [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "Auto" }];
 
@@ -33,6 +35,7 @@ export default function NotesApp() {
   const [view, setView] = useState<"note" | "graph">("note");
   const [palette, setPalette] = useState(false);
   const [theme, setTheme] = useState<Theme>("system");
+  const [hidden, setHidden] = useState<Hidden>({ rail: false, list: false });
   const [key, setKey] = useState(STORAGE_KEY);
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
@@ -55,6 +58,8 @@ export default function NotesApp() {
     try {
       const t = localStorage.getItem(THEME_KEY);
       if (t === "light" || t === "dark") setTheme(t);
+      const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}");
+      setHidden({ rail: l.rail === true, list: l.list === true });
     } catch {}
     setData(data);
     setNoteId([...data.notes].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null);
@@ -218,6 +223,25 @@ export default function NotesApp() {
     setNoteId([...backup.notes].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null);
   };
 
+  // Hide or show panels, remember it, and keep keyboard focus on the matching toggle so it isn't lost with the panel.
+  const layout = (change: Partial<Hidden>) => {
+    const next = { ...hidden, ...change };
+    setHidden(next);
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
+    } catch {}
+    const [panel, isHidden] = Object.entries(change)[0] as [keyof Hidden, boolean];
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-layout="${isHidden ? "show" : "hide"}-${panel}"]`)?.focus(),
+    );
+  };
+  const focusMode = () => {
+    const all = hidden.rail && hidden.list;
+    setHidden({ rail: !all, list: !all });
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify({ rail: !all, list: !all }));
+    } catch {}
+  };
   // Browsers keep ⌘N for new windows, so new note is ⌥N.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -227,6 +251,9 @@ export default function NotesApp() {
       } else if (e.altKey && e.code === "KeyN") {
         e.preventDefault();
         createNote();
+      } else if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+        e.preventDefault();
+        focusMode();
       } else if (e.altKey && e.code === "KeyD") {
         e.preventDefault();
         openToday();
@@ -255,6 +282,9 @@ export default function NotesApp() {
         : []),
     ]),
     { id: "tpl", label: "New template", keywords: "template create", run: newTemplate },
+    { id: "rail", label: hidden.rail ? "Show sidebar" : "Hide sidebar", keywords: "layout panel navigation collapse", run: () => layout({ rail: !hidden.rail }) },
+    ...(view === "note" ? [{ id: "list", label: hidden.list ? "Show note list" : "Hide note list", keywords: "layout panel collapse", run: () => layout({ list: !hidden.list }) }] : []),
+    { id: "focus", label: hidden.rail && hidden.list ? "Leave focus mode" : "Focus mode: hide both panels", hint: "⌘\\", keywords: "layout zen distraction full", run: focusMode },
     { id: "graph", label: "Open graph view", keywords: "map links connections", run: () => setView("graph") },
     { id: "notion", label: "Import from Notion", hint: ".zip", keywords: "notion import zip", run: () => zipRef.current?.click() },
     { id: "obsidian", label: "Import Obsidian vault or folder", keywords: "obsidian vault folder import", run: () => folderRef.current?.click() },
@@ -280,11 +310,15 @@ export default function NotesApp() {
   };
 
   return (
-    <div className="grid h-screen grid-cols-[232px_1fr] overflow-hidden">
-      <aside className="rail flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-rail-line bg-rail p-3 text-rail-fg" aria-label="Navigation">
+    <div className={`grid h-screen overflow-hidden ${hidden.rail ? "grid-cols-[1fr]" : "grid-cols-[232px_1fr]"}`}>
+      <aside
+        hidden={hidden.rail} className="rail flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-rail-line bg-rail p-3 text-rail-fg" aria-label="Navigation">
         <div className="flex items-center gap-2 px-2 pb-3 pt-1 text-rail-accent">
           <svg aria-hidden width="28" height="20" viewBox="138 76 133 88"><path d="M140.5 131C152.5 131 149.5 79 172.5 79C195.5 79 192.5 135 204.5 135C216.5 135 213.5 79 236.5 79C259.5 79 256.5 131 268.5 131V157C245.5 157 248.5 105 236.5 105C224.5 105 227.5 161 204.5 161C181.5 161 184.5 105 172.5 105C160.5 105 163.5 157 140.5 157V131Z" fill="currentColor" /></svg>
           <span className="text-xl font-semibold tracking-tight">Noodle</span>
+          <IconButton label="Hide sidebar" size="sm" data-layout="hide-rail" className="ml-auto text-rail-muted" onClick={() => layout({ rail: true })}>
+            <Icon name="panel" size={16} />
+          </IconButton>
         </div>
         <button onClick={() => setPalette(true)} className="flex items-center gap-2.5 rounded-md border border-rail-line px-2.5 py-1.5 text-left text-sm hover:bg-rail-hover">
           <Icon name="search" /> Find anything <kbd className="ml-auto font-sans text-xs text-rail-muted">⌘K</kbd>
@@ -393,10 +427,29 @@ export default function NotesApp() {
           </Alert>
         )}
         <div className="flex min-h-0 flex-1">
-          {view === "note" && (
+          {(hidden.rail || (hidden.list && view === "note")) && (
+            <nav aria-label="Hidden panels" className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-line bg-background py-2">
+              {hidden.rail && (
+                <IconButton label="Show sidebar" size="sm" data-layout="show-rail" onClick={() => layout({ rail: false })}>
+                  <Icon name="panel" size={16} />
+                </IconButton>
+              )}
+              {hidden.list && view === "note" && (
+                <IconButton label="Show note list" size="sm" data-layout="show-list" onClick={() => layout({ list: false })}>
+                  <Icon name="notes" size={16} />
+                </IconButton>
+              )}
+            </nav>
+          )}
+          {view === "note" && !hidden.list && (
             <section className="flex w-[300px] shrink-0 flex-col border-r border-line bg-background" aria-labelledby="list-title">
               <div className="px-4 pb-3 pt-4">
-                <h2 id="list-title" className="truncate text-2xl font-semibold tracking-tight">{query ? "Search" : folderName}</h2>
+                <div className="flex items-center gap-2">
+                  <h2 id="list-title" className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight">{query ? "Search" : folderName}</h2>
+                  <IconButton label="Hide note list" size="sm" data-layout="hide-list" className="text-muted" onClick={() => layout({ list: true })}>
+                    <Icon name="panel" size={16} />
+                  </IconButton>
+                </div>
                 <p className="font-mono text-xs text-muted">{list.length} {list.length === 1 ? "note" : "notes"}</p>
                 <TextInput
                   type="search"
