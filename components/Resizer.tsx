@@ -21,7 +21,7 @@ export function Resizer({
       tabIndex={0}
       style={style}
       title="Drag to resize · double-click to reset"
-      className={`absolute inset-y-0 z-20 w-1.5 cursor-col-resize touch-none outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent ${className}`}
+      className={`absolute inset-y-0 z-20 w-1.5 cursor-col-resize touch-none outline-none before:absolute before:inset-y-0 before:left-1/2 before:w-0.5 before:-translate-x-1/2 before:transition-colors hover:before:bg-accent/50 focus-visible:before:bg-accent ${className}`}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { x: e.clientX, w: value };

@@ -34,6 +34,7 @@ export default function NotesApp() {
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [notice, setNotice] = useState("");
+  const [said, setSaid] = useState(""); // screen-reader-only announcements
   const [view, setView] = useState<"note" | "graph">("note");
   const [palette, setPalette] = useState(false);
   const [theme, setTheme] = useState<Theme>("system");
@@ -63,7 +64,7 @@ export default function NotesApp() {
       if (t === "light" || t === "dark") setTheme(t);
       const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}");
       setHidden({ rail: l.rail === true, list: l.list === true });
-      setWidth({ rail: Number.isFinite(l.railW) ? l.railW : WIDTH.rail, list: Number.isFinite(l.listW) ? l.listW : WIDTH.list });
+      setWidth({ rail: Number.isFinite(l.railW) ? Math.min(400, Math.max(208, l.railW)) : WIDTH.rail, list: Number.isFinite(l.listW) ? Math.min(520, Math.max(220, l.listW)) : WIDTH.list });
     } catch {}
     setData(data);
     setNoteId([...data.notes].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null);
@@ -168,7 +169,7 @@ export default function NotesApp() {
     const folders = [...data.folders];
     folders.splice(to, 0, ...folders.splice(from, 1));
     setData({ ...data, folders });
-    setNotice(`Moved ${folders[to].name} to position ${to + 1} of ${folders.length}.`);
+    setSaid(`Moved ${folders[to].name} to position ${to + 1} of ${folders.length}.`);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-folder="${id}"]`)?.focus());
   };
   const addFolder = (name: string) => {
@@ -336,7 +337,7 @@ export default function NotesApp() {
       <aside
         hidden={hidden.rail} className="rail relative flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-rail-line bg-rail p-3 text-rail-fg" aria-label="Navigation">
         {/* shortcut: the handle scrolls with the sidebar if it ever overflows; move it outside the scroller if folders get long */}
-        <Resizer label="Resize sidebar" value={width.rail} min={180} max={400} reset={WIDTH.rail} onChange={(w) => resize({ rail: w })} className="right-0" />
+        <Resizer label="Resize sidebar" value={width.rail} min={208} max={400} reset={WIDTH.rail} onChange={(w) => resize({ rail: w })} className="right-0" />
         <div className="flex items-center gap-2 px-2 pb-3 pt-1 text-rail-accent">
           <svg aria-hidden width="28" height="20" viewBox="138 76 133 88"><path d="M140.5 131C152.5 131 149.5 79 172.5 79C195.5 79 192.5 135 204.5 135C216.5 135 213.5 79 236.5 79C259.5 79 256.5 131 268.5 131V157C245.5 157 248.5 105 236.5 105C224.5 105 227.5 161 204.5 161C181.5 161 184.5 105 172.5 105C160.5 105 163.5 157 140.5 157V131Z" fill="currentColor" /></svg>
           <span className="text-xl font-semibold tracking-tight">Noodle</span>
@@ -413,9 +414,10 @@ export default function NotesApp() {
 
         <div className="mt-auto flex flex-col gap-2 pt-4 text-sm">
           <p role="status" className="px-2.5 text-rail-fg empty:hidden">{notice}</p>
+          <p role="status" className="sr-only">{said}</p>
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 hover:bg-rail-hover">
-              <Icon name="transfer" /> Import &amp; export
+              <Icon name="transfer" /> <span className="whitespace-nowrap">Import &amp; export</span>
               <span aria-hidden className="ml-auto text-rail-muted transition-transform group-open:rotate-90">›</span>
             </summary>
             <div className="flex flex-col gap-0.5 pl-7 pt-1 text-rail-fg">
@@ -435,7 +437,7 @@ export default function NotesApp() {
           <SegmentedControl
             label="Theme"
             size="sm"
-            className="mx-2.5 flex"
+            className="mx-2.5 flex [&::part(segment)]:px-1.5"
             options={THEME_OPTIONS}
             value={theme}
             onChange={(e) => pickTheme((e.target as HTMLInputElement).value as Theme)}
