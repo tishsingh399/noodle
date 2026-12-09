@@ -21,9 +21,10 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export default function Icon({ name, size = 18, className = "" }: { name: IconName; size?: number; className?: string }) {
+// `slot` places the icon in a Clementine element (e.g. slot="start" in a Button).
+export default function Icon({ name, size = 18, className = "", slot }: { name: IconName; size?: number; className?: string; slot?: string }) {
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`}>
+    <svg aria-hidden slot={slot} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`}>
       <path d={PATHS[name]} />
     </svg>
   );

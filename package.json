@@ -12,6 +12,9 @@
     "test": "node --test lib/*.test.ts"
   },
   "dependencies": {
+    "@clementine-ds/elements": "^0.1.0",
+    "@clementine-ds/react": "^0.1.0",
+    "@clementine-ds/tokens": "^0.1.0",
     "d3-force": "^3.0.1",
     "next": "16.5.1",
     "react": "19.3.1",

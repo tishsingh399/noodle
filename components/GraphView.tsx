@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force";
 import Icon from "./Icon";
+import { Button, IconButton, Select } from "@clementine-ds/react";
 import { buildGraph, type GraphNode } from "@/lib/graph";
 import { notePreview, type Data } from "@/lib/notes";
 
@@ -144,17 +145,14 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-3">
           <h1 className="text-xl font-semibold tracking-tight">Graph</h1>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="sr-only">Show folder</span>
-            {/* Native select for its accessible popup; appearance-none so the arrow gets proper room instead of hugging the edge. */}
-            <span className="relative">
-            <select value={folder} onChange={(e) => setFolder(e.target.value)} className="appearance-none rounded-md border border-input-line bg-panel py-1.5 pl-3 pr-9 text-sm">
-              <option value="all">All folders</option>
-              {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
-            <Icon name="chevron" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
-            </span>
-          </label>
+          <Select
+            label="Show folder"
+            size="sm"
+            value={folder}
+            options={[{ value: "all", label: "All folders" }, ...folders.map((f) => ({ value: f.id, label: f.name }))]}
+            // shortcut: cast until @clementine-ds/react 0.1.1 types events with the element
+            onChange={(e) => setFolder((e.target as HTMLInputElement).value)}
+          />
           <p className="font-mono text-xs text-muted">
             {folder === "all" ? `${graph.nodes.length} notes` : `${shown} of ${graph.nodes.length} notes`} · {graph.links.length} connections
           </p>
@@ -162,9 +160,9 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
             <span className="flex items-center gap-1.5"><svg aria-hidden width="22" height="2"><line x1="0" y1="1" x2="22" y2="1" stroke="currentColor" strokeWidth="1.5" /></svg>page inside a page</span>
             <span className="flex items-center gap-1.5"><svg aria-hidden width="22" height="2"><line x1="0" y1="1" x2="22" y2="1" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 3" /></svg>[[link]]</span>
           </div>
-          <button onClick={() => setView(layout.box)} className="ml-auto flex items-center gap-1.5 rounded-full border border-input-line px-3 py-1 text-sm hover:bg-hover">
-            <Icon name="fit" size={15} /> Fit to screen
-          </button>
+          <Button variant="outline" size="sm" pill onClick={() => setView(layout.box)} className="ml-auto">
+            <Icon slot="start" name="fit" size={15} /> Fit to screen
+          </Button>
         </div>
 
         <div className="relative min-h-0 flex-1">
@@ -251,11 +249,11 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
               );
             })}
           </svg>
-          <p className="pointer-events-none absolute bottom-3 left-5 text-xs text-muted">Drag to explore · select a note to follow its connections · double-click to open</p>
+          <p className="pointer-events-none absolute bottom-3 left-5 right-40 text-xs text-muted">Drag to explore · select a note to follow its connections · double-click to open</p>
           <div className="absolute bottom-2 right-4 flex items-center gap-1 rounded-full border border-line bg-panel px-1 py-0.5" role="group" aria-label="Zoom">
-            <button aria-label="Zoom out" onClick={() => zoomBy(1.25)} className="grid h-8 w-8 place-items-center rounded-full hover:bg-hover"><Icon name="minus" size={16} /></button>
+            <IconButton label="Zoom out" size="sm" onClick={() => zoomBy(1.25)}><Icon name="minus" size={16} /></IconButton>
             <span className="w-11 text-center font-mono text-xs">{zoom}%</span>
-            <button aria-label="Zoom in" onClick={() => zoomBy(0.8)} className="grid h-8 w-8 place-items-center rounded-full hover:bg-hover"><Icon name="plus" size={16} /></button>
+            <IconButton label="Zoom in" size="sm" onClick={() => zoomBy(0.8)}><Icon name="plus" size={16} /></IconButton>
           </div>
         </div>
       </div>
@@ -323,9 +321,9 @@ export default function GraphView({ data, onOpen }: { data: Data; onOpen: (id: s
                   </li>
                 ))}
               </ul>
-              <button onClick={() => onOpen(sel.id)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-foreground px-3 py-1.5 font-medium hover:bg-hover">
-                Open note <Icon name="arrow" size={15} />
-              </button>
+              <Button variant="outline" size="sm" pill onClick={() => onOpen(sel.id)} className="mt-4 flex">
+                Open note <Icon slot="end" name="arrow" size={15} />
+              </Button>
             </>
           ) : (
             <p className="text-muted">Select a note to see what it connects to.</p>

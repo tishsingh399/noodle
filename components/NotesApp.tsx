@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Editor from "./Editor";
 import Icon, { type IconName } from "./Icon";
+import { Alert, Badge, Button, SegmentedControl, TextInput } from "@clementine-ds/react";
 import GraphView from "./GraphView";
 import CommandPalette, { type Command } from "./CommandPalette";
 import { STORAGE_KEY, listedNotes, newBlock, noteSearchText, notePreview, parseData, syncRowTitle, uid, unlinkPage, type Data, type Note } from "@/lib/notes";
@@ -19,6 +20,7 @@ const DEMO_KEY = "notes-app:demo-v3";
 const ALL = "all";
 const THEME_KEY = "noodle:theme";
 type Theme = "light" | "dark" | "system";
+const THEME_OPTIONS = [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "Auto" }];
 
 export default function NotesApp() {
   const [data, setData] = useState<Data | null>(null);
@@ -287,9 +289,10 @@ export default function NotesApp() {
         <button onClick={() => setPalette(true)} className="flex items-center gap-2.5 rounded-md border border-rail-line px-2.5 py-1.5 text-left text-sm hover:bg-rail-hover">
           <Icon name="search" /> Find anything <kbd className="ml-auto font-sans text-xs text-rail-muted">⌘K</kbd>
         </button>
-        <button onClick={() => createNote()} className="flex items-center gap-2.5 rounded-md bg-brand px-2.5 py-1.5 text-left text-sm font-medium text-[#1d1d1f] hover:brightness-105">
-          <Icon name="plus" /> New note <kbd className="ml-auto font-sans text-xs opacity-70">⌥N</kbd>
-        </button>
+        <Button variant="brand" size="sm" onClick={() => createNote()} className="flex [&::part(control)]:justify-start">
+          <Icon slot="start" name="plus" /> New note
+          <kbd slot="end" className="ml-auto pl-6 font-sans text-xs opacity-70">⌥N</kbd>
+        </Button>
         <nav aria-label="Views and folders" className="mt-2 flex flex-col gap-0.5">
           <button aria-current={view === "graph" ? "page" : undefined} onClick={() => setView((v) => (v === "graph" ? "note" : "graph"))} className={railItem(view === "graph")}>
             <Icon name="graph" /> Graph view
@@ -355,39 +358,39 @@ export default function NotesApp() {
           <input ref={filesRef} type="file" hidden multiple accept=".md,.markdown,text/markdown" onChange={(e) => importFiles(e, false)} />
           <input ref={restoreRef} type="file" hidden accept=".json,application/json" onChange={restore} />
 
-          <div role="group" aria-label="Theme" className="mx-2.5 flex rounded-md border border-rail-line p-0.5">
-            {(["light", "dark", "system"] as const).map((t) => (
-              <button
-                key={t}
-                aria-pressed={theme === t}
-                title={t === "system" ? "Match my system" : `${t[0].toUpperCase()}${t.slice(1)}`}
-                onClick={() => pickTheme(t)}
-                className={`flex flex-1 items-center justify-center gap-1 rounded px-1.5 py-1 text-xs ${theme === t ? "bg-rail-hover text-rail-fg" : "text-rail-muted hover:text-rail-fg"}`}
-              >
-                <Icon name={t === "light" ? "sun" : t === "dark" ? "moon" : "system"} size={14} />
-                <span>{t === "system" ? "Auto" : t[0].toUpperCase() + t.slice(1)}</span>
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Theme"
+            size="sm"
+            className="mx-2.5 flex"
+            options={THEME_OPTIONS}
+            value={theme}
+            onChange={(e) => pickTheme((e.target as HTMLInputElement).value as Theme)}
+          >
+            <Icon slot="icon-light" name="sun" size={14} />
+            <Icon slot="icon-dark" name="moon" size={14} />
+            <Icon slot="icon-system" name="system" size={14} />
+          </SegmentedControl>
           <p className="px-2.5 pb-1 text-xs text-rail-muted">Your notes stay on this device.</p>
         </div>
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-col">
         {key === DEMO_KEY && (
-          <section aria-label="Demo" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-banner px-4 py-2 text-sm">
-            <span className="rounded border border-current px-1.5 py-0.5 font-mono text-[11px] tracking-wider">DEMO</span>
-            <span className="min-w-0 flex-1">Edit anything. Changes stay in this demo, separate from your own notes.</span>
-            <button className="flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10" onClick={() => { setData(demoData()); setView("note"); setFolderId(ALL); }}>
-              <Icon name="reset" size={16} /> Reset demo
-            </button>
-            <a className="rounded-full bg-brand px-3.5 py-1.5 font-medium text-[#1d1d1f] hover:brightness-105" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`}>Start your own</a>
+          <section aria-label="Demo">
+            <Alert variant="brand" layout="banner">
+              <Badge slot="icon" className="font-mono tracking-wider">DEMO</Badge>
+              Edit anything. Changes stay in this demo, separate from your own notes.
+              <Button slot="actions" variant="subtle" size="sm" onClick={() => { setData(demoData()); setView("note"); setFolderId(ALL); }}>
+                <Icon slot="start" name="reset" size={16} /> Reset demo
+              </Button>
+              <Button slot="actions" variant="brand" size="sm" pill href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`}>Start your own</Button>
+            </Alert>
           </section>
         )}
         {saveFailed && (
-          <p role="alert" className="bg-danger px-4 py-2 text-sm text-white">
+          <Alert variant="error" layout="banner" live>
             Couldn&apos;t save: browser storage is full. Recent changes may be lost if you close this tab.
-          </p>
+          </Alert>
         )}
         <div className="flex min-h-0 flex-1">
           {view === "note" && (
@@ -395,13 +398,14 @@ export default function NotesApp() {
               <div className="px-4 pb-3 pt-4">
                 <h2 id="list-title" className="truncate text-2xl font-semibold tracking-tight">{query ? "Search" : folderName}</h2>
                 <p className="font-mono text-xs text-muted">{list.length} {list.length === 1 ? "note" : "notes"}</p>
-                <input
+                <TextInput
                   type="search"
-                  aria-label="Search all notes"
+                  size="sm"
+                  label="Search all notes"
                   placeholder="Search notes"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="mt-3 w-full rounded-md border border-input-line bg-panel px-3 py-1.5 text-sm outline-none placeholder:text-muted"
+                  onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
+                  className="mt-3"
                 />
                 <p className="mt-4 font-mono text-[11px] uppercase tracking-wider text-muted">Last edited ↓</p>
               </div>
