@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Editor from "./Editor";
 import Icon, { type IconName } from "./Icon";
+import { Resizer } from "./Resizer";
 import { Alert, Badge, Button, IconButton, SegmentedControl, TextInput } from "@clementine-ds/react";
 import GraphView from "./GraphView";
 import CommandPalette, { type Command } from "./CommandPalette";
@@ -21,6 +22,7 @@ const ALL = "all";
 const THEME_KEY = "noodle:theme";
 const LAYOUT_KEY = "noodle:layout";
 type Hidden = { rail: boolean; list: boolean };
+const WIDTH = { rail: 232, list: 300 }; // defaults; double-click a handle to return to them
 type Theme = "light" | "dark" | "system";
 const THEME_OPTIONS = [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "Auto" }];
 
@@ -36,6 +38,7 @@ export default function NotesApp() {
   const [palette, setPalette] = useState(false);
   const [theme, setTheme] = useState<Theme>("system");
   const [hidden, setHidden] = useState<Hidden>({ rail: false, list: false });
+  const [width, setWidth] = useState(WIDTH);
   const [key, setKey] = useState(STORAGE_KEY);
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
@@ -60,6 +63,7 @@ export default function NotesApp() {
       if (t === "light" || t === "dark") setTheme(t);
       const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}");
       setHidden({ rail: l.rail === true, list: l.list === true });
+      setWidth({ rail: Number.isFinite(l.railW) ? l.railW : WIDTH.rail, list: Number.isFinite(l.listW) ? l.listW : WIDTH.list });
     } catch {}
     setData(data);
     setNoteId([...data.notes].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null);
@@ -155,6 +159,18 @@ export default function NotesApp() {
     openNote(id);
   };
 
+  // Reorder folders by drag or ⌥↑/⌥↓; the sidebar shows them in array order.
+  const dragFolder = useRef<string | null>(null);
+  const moveFolder = (id: string, to: number) => {
+    if (!data) return;
+    const from = data.folders.findIndex((f) => f.id === id);
+    if (from < 0 || to < 0 || to >= data.folders.length || to === from) return;
+    const folders = [...data.folders];
+    folders.splice(to, 0, ...folders.splice(from, 1));
+    setData({ ...data, folders });
+    setNotice(`Moved ${folders[to].name} to position ${to + 1} of ${folders.length}.`);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-folder="${id}"]`)?.focus());
+  };
   const addFolder = (name: string) => {
     if (!name.trim()) return setNewFolder(null);
     const id = uid();
@@ -224,12 +240,20 @@ export default function NotesApp() {
   };
 
   // Hide or show panels, remember it, and keep keyboard focus on the matching toggle so it isn't lost with the panel.
+  const saveLayout = (h: Hidden, w: typeof WIDTH) => {
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify({ ...h, railW: w.rail, listW: w.list }));
+    } catch {}
+  };
+  const resize = (change: Partial<typeof WIDTH>) => {
+    const next = { ...width, ...change };
+    setWidth(next);
+    saveLayout(hidden, next);
+  };
   const layout = (change: Partial<Hidden>) => {
     const next = { ...hidden, ...change };
     setHidden(next);
-    try {
-      localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
-    } catch {}
+    saveLayout(next, width);
     const [panel, isHidden] = Object.entries(change)[0] as [keyof Hidden, boolean];
     requestAnimationFrame(() =>
       document.querySelector<HTMLElement>(`[data-layout="${isHidden ? "show" : "hide"}-${panel}"]`)?.focus(),
@@ -238,9 +262,7 @@ export default function NotesApp() {
   const focusMode = () => {
     const all = hidden.rail && hidden.list;
     setHidden({ rail: !all, list: !all });
-    try {
-      localStorage.setItem(LAYOUT_KEY, JSON.stringify({ rail: !all, list: !all }));
-    } catch {}
+    saveLayout({ rail: !all, list: !all }, width);
   };
   // Browsers keep ⌘N for new windows, so new note is ⌥N.
   useEffect(() => {
@@ -310,9 +332,11 @@ export default function NotesApp() {
   };
 
   return (
-    <div className={`grid h-screen overflow-hidden ${hidden.rail ? "grid-cols-[1fr]" : "grid-cols-[232px_1fr]"}`}>
+    <div className="grid h-screen overflow-hidden" style={{ gridTemplateColumns: hidden.rail ? "1fr" : `${width.rail}px 1fr` }}>
       <aside
-        hidden={hidden.rail} className="rail flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-rail-line bg-rail p-3 text-rail-fg" aria-label="Navigation">
+        hidden={hidden.rail} className="rail relative flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-rail-line bg-rail p-3 text-rail-fg" aria-label="Navigation">
+        {/* shortcut: the handle scrolls with the sidebar if it ever overflows; move it outside the scroller if folders get long */}
+        <Resizer label="Resize sidebar" value={width.rail} min={180} max={400} reset={WIDTH.rail} onChange={(w) => resize({ rail: w })} className="right-0" />
         <div className="flex items-center gap-2 px-2 pb-3 pt-1 text-rail-accent">
           <svg aria-hidden width="28" height="20" viewBox="138 76 133 88"><path d="M140.5 131C152.5 131 149.5 79 172.5 79C195.5 79 192.5 135 204.5 135C216.5 135 213.5 79 236.5 79C259.5 79 256.5 131 268.5 131V157C245.5 157 248.5 105 236.5 105C224.5 105 227.5 161 204.5 161C181.5 161 184.5 105 172.5 105C160.5 105 163.5 157 140.5 157V131Z" fill="currentColor" /></svg>
           <span className="text-xl font-semibold tracking-tight">Noodle</span>
@@ -335,14 +359,30 @@ export default function NotesApp() {
             <Icon name="daily" /> Today&apos;s note <kbd className="ml-auto font-sans text-xs text-rail-muted">⌥D</kbd>
           </button>
           <h2 className="px-2.5 pb-1 pt-4 font-mono text-[11px] uppercase tracking-wider text-rail-muted">Your folders</h2>
-          {[{ id: ALL, name: "All notes" }, ...data.folders].map((f) => {
+          {[{ id: ALL, name: "All notes" }, ...data.folders].map((f, i) => {
             const on = view === "note" && folderId === f.id;
+            const movable = f.id !== ALL;
             return (
               <button
                 key={f.id}
                 aria-current={on ? "page" : undefined}
                 onClick={() => { setFolderId(f.id); setQuery(""); setView("note"); }}
-                className={railItem(on)}
+                className={railItem(on) + (movable ? " cursor-grab active:cursor-grabbing" : "")}
+                {...(movable && {
+                  "data-folder": f.id,
+                  draggable: true,
+                  title: "Drag to reorder, or ⌥↑ / ⌥↓",
+                  "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown",
+                  onDragStart: () => (dragFolder.current = f.id),
+                  onDragOver: (e) => dragFolder.current && e.preventDefault(),
+                  onDrop: () => dragFolder.current && moveFolder(dragFolder.current, i - 1),
+                  onDragEnd: () => (dragFolder.current = null),
+                  onKeyDown: (e) => {
+                    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                    e.preventDefault();
+                    moveFolder(f.id, i - 1 + (e.key === "ArrowUp" ? -1 : 1));
+                  },
+                } satisfies React.ButtonHTMLAttributes<HTMLButtonElement> & { "data-folder": string })}
               >
                 <Icon name={f.id === ALL ? "notes" : folderIcon(f.name)} />
                 <span className="truncate">{f.name}</span>
@@ -442,7 +482,8 @@ export default function NotesApp() {
             </nav>
           )}
           {view === "note" && !hidden.list && (
-            <section className="flex w-[300px] shrink-0 flex-col border-r border-line bg-background" aria-labelledby="list-title">
+            <section className="relative flex shrink-0 flex-col border-r border-line bg-background" style={{ width: width.list }} aria-labelledby="list-title">
+              <Resizer label="Resize note list" value={width.list} min={220} max={520} reset={WIDTH.list} onChange={(w) => resize({ list: w })} className="-right-1" />
               <div className="px-4 pb-3 pt-4">
                 <div className="flex items-center gap-2">
                   <h2 id="list-title" className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight">{query ? "Search" : folderName}</h2>

@@ -21,6 +21,8 @@ A quiet notes app for people who think in blocks. Pages inside pages, tables wit
 - **Pages inside pages**, with breadcrumbs however deep you go.
 - **Tables** with text, number, checkbox and date columns. Sort any column, and open any row as its own page (`⌘↵`).
 - **Folders and search** across every note (`⌘K`).
+- **Your layout**: drag the edge of the sidebar or note list to resize it (or focus the edge and use ← →; double-click resets). Hide either panel, or press `⌘\` for focus mode. Noodle remembers it.
+- **Arrange your folders**: drag a folder to reorder it, or focus it and press `⌥↑` / `⌥↓`.
 - **Keyboard first**: `⌥N` new note, `⌘⇧↑` / `⌘⇧↓` move a block.
 
 ## Privacy
@@ -46,9 +48,15 @@ npm start -- -p 4117
 
 Notes are tied to the address you open, so keep using the same host and port.
 
-## Built with
+## Built on Clementine
 
-Next.js, React and Tailwind CSS. Type is Geist.
+Noodle is the first app built on [Clementine](https://github.com/tishsingh399/clementine-ds), my open-source design system. Its colours, light and dark themes, buttons, search, alerts and theme switch all come from Clementine, using Noodle's own brand (lime and warm grey):
+
+- [`@clementine-ds/tokens`](https://www.npmjs.com/package/@clementine-ds/tokens): design tokens as CSS variables, one file per brand
+- [`@clementine-ds/elements`](https://www.npmjs.com/package/@clementine-ds/elements): accessible web components (Lit), usable in any framework
+- [`@clementine-ds/react`](https://www.npmjs.com/package/@clementine-ds/react): React wrappers for those components
+
+Also built with Next.js, React and Tailwind CSS. Type is Geist.
 
 ## Licence
 
