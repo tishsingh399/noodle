@@ -82,7 +82,7 @@ export function demoData(): Data {
       note("launch", "Noodle launch", work.id, [
         b("callout", "Ship date: **5 January**. Everything below is the plan."),
         b("h2", "Workstreams"),
-        b("page", "", { pageId: ids.brand }),
+        b("bullet", "Brand and logo: [[Brand]]"),
         b("page", "", { pageId: ids.landing }),
         b("h2", "Open questions"),
         b("bullet", "Free tier forever, paid for sync? See [[Ideas inbox]]"),
@@ -94,7 +94,7 @@ export function demoData(): Data {
         b("h3", "Logo sketch"),
         b("drawing", "", { drawing: sketch }),
         b("text", "Keep the second hump lower. Feels friendlier."),
-      ], ids.launch, 5),
+      ], null, 0.5), // top level, so the annotated sketch shows in the notes list
       note("landing", "Landing page", work.id, [
         b("todo", "Hero with falling blocks", { checked: true }),
         b("todo", "Accessibility pass", { checked: true }),
