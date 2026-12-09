@@ -20,6 +20,7 @@ const PATHS = {
   panel: "M4 5h16v14H4ZM9.5 5v14",
   undo: "M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+  image: "M4 5h16v14H4ZM4 16l5-5 4 4 2-2 5 5M15 9h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawingSvg, inkOrder, isDrawing, pathD, touches, type Stroke } from "./drawing.ts";
+import { drawingSvg, imageHeight, inkOrder, isDrawing, pathD, touches, type Stroke } from "./drawing.ts";
 
 const s: Stroke = { pen: "felt", color: "red", points: [0, 0, 10, 10, 20, 0, 30, 10] };
 
@@ -35,4 +35,20 @@ test("drawingSvg makes a standalone SVG with ink as near-black", () => {
 test("highlighter strokes are drawn first, under the ink", () => {
   const h: Stroke = { ...s, pen: "highlighter" };
   assert.deepEqual(inkOrder([s, h, s]).map((x) => x.pen), ["highlighter", "felt", "felt"]);
+});
+
+test("images must be inline PNG, JPEG or WebP data", () => {
+  const img = (src: string) => isDrawing({ height: 320, strokes: [], image: { src, w: 100, h: 50 } });
+  assert.equal(img("data:image/png;base64,iVBORw0KGgo="), true);
+  assert.equal(img("https://example.com/a.png"), false);
+  assert.equal(img("data:image/svg+xml;base64,PHN2Zz4="), false);
+  assert.equal(img('data:image/png;base64,AA" onload="x'), false);
+  assert.equal(isDrawing({ height: 320, strokes: [], image: { src: "data:image/png;base64,AA", w: 0, h: 5 } }), false);
+});
+
+test("an image fills the width and sits under the strokes in the SVG", () => {
+  const image = { src: "data:image/jpeg;base64,AA", w: 1344, h: 672 };
+  assert.equal(imageHeight(image), 336);
+  const svg = drawingSvg({ height: 336, strokes: [s], image });
+  assert.ok(svg.indexOf("<image") < svg.indexOf("<path"));
 });

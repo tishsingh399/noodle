@@ -41,7 +41,7 @@ export const BLOCK_OPTIONS: { type: BlockType; label: string; hint: string; keyw
   { type: "divider", label: "Divider", hint: "A line between sections", keywords: "divider rule line hr ---" },
   { type: "page", label: "Page", hint: "A note inside this note", keywords: "subpage child nested" },
   { type: "table", label: "Database", hint: "Table with typed columns", keywords: "table grid spreadsheet" },
-  { type: "drawing", label: "Drawing", hint: "Sketch with a pen, felt-tip or highlighter", keywords: "draw sketch pen felt marker highlighter doodle canvas" },
+  { type: "drawing", label: "Drawing", hint: "Sketch, or mark up an image", keywords: "draw sketch pen felt marker highlighter doodle canvas image photo picture screenshot annotate markup" },
 ];
 
 export function filterOptions(query: string) {

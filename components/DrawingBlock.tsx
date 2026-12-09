@@ -3,9 +3,24 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { IconButton } from "@clementine-ds/react";
 import Icon from "./Icon";
-import { COLORS, DRAW_W, PENS, inkOrder, pathD, touches, type Drawing, type InkColor, type Pen, type Stroke } from "@/lib/drawing";
+import { COLORS, DRAW_W, IMAGE_MAX_W, PENS, imageHeight, inkOrder, pathD, touches, type Drawing, type InkColor, type Pen, type Stroke } from "@/lib/drawing";
 
 type Tool = Pen | "eraser";
+
+/** Shrink an image file to at most IMAGE_MAX_W wide and encode it as JPEG, so a photo fits in browser storage. */
+async function readImage(file: File) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, IMAGE_MAX_W / bmp.width);
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff"; // transparent PNGs get white paper, not black
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return { src: c.toDataURL("image/jpeg", 0.85), w: c.width, h: c.height };
+}
 const TOOLS: Tool[] = ["pen", "felt", "highlighter", "eraser"];
 
 // A sketch area inside a note. Pointer drawing (mouse, finger or stylus); tools and colours are keyboard buttons.
@@ -17,6 +32,20 @@ export default function DrawingBlock({ drawing, onChange, onDelete }: { drawing:
   const svg = useRef<SVGSVGElement>(null);
   const undone = useRef<Stroke[]>([]);
   const active = useRef<number | null>(null); // the pointer currently drawing
+  const pick = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState("");
+  const addImage = async (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) return setProblem("That file isn't a picture Noodle can use. Try PNG, JPEG or WebP.");
+    try {
+      const image = await readImage(file);
+      const bottom = Math.max(0, ...drawing.strokes.flatMap((s) => s.points.filter((_, i) => i % 2)));
+      setProblem("");
+      onChange({ ...drawing, image, height: Math.max(imageHeight(image), bottom + 24) });
+    } catch {
+      setProblem("Couldn't open that picture.");
+    }
+  };
 
   const at = (e: PointerEvent) => {
     const r = svg.current!.getBoundingClientRect();
@@ -61,7 +90,7 @@ export default function DrawingBlock({ drawing, onChange, onDelete }: { drawing:
     // The canvas grows when you draw near its bottom edge.
     const height = bottom > drawing.height - 40 ? drawing.height + 160 : drawing.height;
     undone.current = [];
-    onChange({ height, strokes: [...drawing.strokes, live.points.length === 2 ? { ...live, points: [...live.points, ...live.points] } : live] });
+    onChange({ ...drawing, height, strokes: [...drawing.strokes, live.points.length === 2 ? { ...live, points: [...live.points, ...live.points] } : live] });
     setLive(null);
   };
   const undo = () => {
@@ -83,6 +112,19 @@ export default function DrawingBlock({ drawing, onChange, onDelete }: { drawing:
       aria-label="Drawing"
       tabIndex={-1}
       className="@container my-2 w-full rounded-lg border border-line outline-none"
+      onPaste={(e) => {
+        const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+        if (!file) return;
+        e.preventDefault();
+        addImage(file);
+      }}
+      onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
+      onDrop={(e) => {
+        const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
+        if (!file) return;
+        e.preventDefault();
+        addImage(file);
+      }}
       onKeyDown={(e) => {
         if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
         e.preventDefault();
@@ -117,11 +159,17 @@ export default function DrawingBlock({ drawing, onChange, onDelete }: { drawing:
               onClick={() => { setColor(c); if (tool === "eraser") setTool("felt"); }}
               className="grid size-8 place-items-center rounded-full hover:bg-hover"
             >
-              <span className={`size-4 rounded-full border border-line transition-transform ${color === c ? "scale-125 ring-2 ring-accent ring-offset-1 ring-offset-background" : ""}`} style={{ background: COLORS[c].value === "currentColor" ? "var(--foreground)" : COLORS[c].value }} />
+              <span className={`size-4 rounded-full border border-muted/60 transition-transform ${color === c ? "scale-125 ring-2 ring-accent ring-offset-1 ring-offset-background" : ""}`} style={{ background: COLORS[c].value === "currentColor" ? (drawing.image ? "#1d1d1f" : "var(--foreground)") : COLORS[c].value }} />
             </button>
           ))}
         </div>
         <span className="ml-auto flex items-center gap-1">
+          <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden onChange={(e) => { addImage(e.target.files?.[0]); e.target.value = ""; }} />
+          {drawing.image ? (
+            <IconButton label="Remove image" size="sm" onClick={() => onChange({ ...drawing, image: undefined })}><Icon name="image" size={16} className="opacity-50" /></IconButton>
+          ) : (
+            <IconButton label="Add an image to draw on (or paste or drop one)" size="sm" onClick={() => pick.current?.click()}><Icon name="image" size={16} /></IconButton>
+          )}
           <IconButton label="Undo (⌘Z)" size="sm" disabled={!drawing.strokes.length} onClick={undo}><Icon name="undo" size={16} /></IconButton>
           <IconButton label="Clear drawing" size="sm" disabled={!drawing.strokes.length} onClick={() => onChange({ ...drawing, strokes: [] })}><Icon name="reset" size={16} /></IconButton>
           <IconButton label="Delete drawing" size="sm" onClick={onDelete}><Icon name="trash" size={16} /></IconButton>
@@ -130,21 +178,24 @@ export default function DrawingBlock({ drawing, onChange, onDelete }: { drawing:
       <svg
         ref={svg}
         role="img"
-        aria-label={drawing.strokes.length ? `Drawing with ${drawing.strokes.length} ${drawing.strokes.length === 1 ? "stroke" : "strokes"}` : "Empty drawing area"}
+        aria-label={`${drawing.image ? "Image" : drawing.strokes.length ? "Drawing" : "Empty drawing area"}${drawing.strokes.length ? ` with ${drawing.strokes.length} ${drawing.strokes.length === 1 ? "stroke" : "strokes"}` : ""}`}
         viewBox={`0 0 ${DRAW_W} ${drawing.height}`}
         className={`block w-full touch-none select-none text-foreground ${tool === "eraser" ? "cursor-cell" : "cursor-crosshair"}`}
+        style={drawing.image ? { color: "#1d1d1f" } : undefined} // on a picture, ink is black in both themes (as in the export)
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
       >
+        {drawing.image && <image href={drawing.image.src} width={DRAW_W} height={imageHeight(drawing.image)} className="pointer-events-none" />}
         {inkOrder(strokes).map((s, i) => (
           <path key={i} d={pathD(s.points)} fill="none" stroke={COLORS[s.color].value} strokeOpacity={PENS[s.pen].opacity} strokeWidth={PENS[s.pen].width} strokeLinecap="round" strokeLinejoin="round" />
         ))}
-        {!drawing.strokes.length && !live && (
-          <text x={DRAW_W / 2} y={drawing.height / 2} textAnchor="middle" className="fill-faint text-sm">Draw here</text>
+        {!drawing.strokes.length && !live && !drawing.image && (
+          <text x={DRAW_W / 2} y={drawing.height / 2} textAnchor="middle" className="fill-faint text-sm">Draw here, or paste or drop an image</text>
         )}
       </svg>
+      <p role="status" className="px-3 pb-2 text-xs text-danger empty:hidden">{problem}</p>
     </div>
   );
 }
