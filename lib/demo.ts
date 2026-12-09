@@ -12,10 +12,12 @@ const sketch: Drawing = {
     // The Noodle squiggle: two humps, like the logo.
     curve("felt", "ink", 80, (t) => [80 + 300 * t, 160 - 70 * Math.sin(t * Math.PI * 3) * (0.8 + 0.2 * Math.cos(t * 7))]),
     curve("pen", "red", 50, (t) => [335 + 62 * Math.cos(t * 6.6 - 1), 100 + 48 * Math.sin(t * 6.6 - 1)]),
-    curve("pen", "red", 20, (t) => [490 - 85 * t, 190 - 62 * t]),
-    curve("pen", "red", 6, (t) => [405 + 22 * t, 128 - 1 * t]),
-    curve("pen", "red", 6, (t) => [405 + 4 * t, 128 + 22 * t]),
     curve("felt", "blue", 24, (t) => [520 + 80 * t, 250 + 14 * Math.sin(t * 12)]),
+    // Annotation marks: an arrow, a box and a text label.
+    { pen: "arrow", color: "red", points: [500, 196, 410, 132] },
+    { pen: "text", color: "red", points: [452, 204], text: "lower this hump" },
+    { pen: "box", color: "green", points: [92, 72, 212, 178] },
+    { pen: "text", color: "green", points: [96, 44], text: "keep" },
   ],
 };
 
@@ -54,7 +56,7 @@ export function demoData(): Data {
         b("todo", "Type [[ and a note's name to link it, like [[Weekend plan]]"),
         b("todo", "Open the database in [[Reading list]] and sort a column"),
         b("todo", "Press ⌥D for today's note: it starts from the Daily template"),
-        b("todo", "Type /draw to sketch with a felt-tip or highlighter, like the logo in [[Brand]]"),
+        b("todo", "Type /draw to sketch, or drop in a picture and mark it up with arrows, boxes and labels, like the logo in [[Brand]]"),
         b("h3", "Bring your notes"),
         b("text", "Import & export (bottom left) takes a Notion export `.zip`, an Obsidian vault, or plain Markdown files. Export gives you Markdown back, any time."),
         b("divider"),
