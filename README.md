@@ -4,7 +4,7 @@
 
 A quiet notes app for people who think in blocks. Pages inside pages, tables with real columns, and a slash menu for everything. No account, no server: your notes stay in your browser.
 
-**[Try it in your browser →](https://tishsingh399.github.io/noodle/)** · **[See the live demo →](https://tishsingh399.github.io/noodle/?demo)** Nothing to install, and your notes stay on your device. The demo keeps its sample notes separate from yours.
+**[Try it in your browser →](https://tishsingh399.github.io/noodle/)** · **[See the live demo →](https://tishsingh399.github.io/noodle/?demo)** · **[About Noodle →](https://tishsingh399.github.io/noodle-site/)** Nothing to install, and your notes stay on your device. The demo keeps its sample notes separate from yours.
 
 ## What it does
 
