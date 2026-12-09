@@ -16,7 +16,7 @@ import { DAILY, TEMPLATES, copyTemplate, dailyNote, ensureFolder, isoDay, templa
 
 // ?demo opens a sample workspace in its own storage slot, so a visitor's real notes are never touched.
 // Bump the version when the sample content changes, so returning visitors see the new demo.
-const DEMO_KEY = "notes-app:demo-v3";
+const DEMO_KEY = "notes-app:demo-v4"; // bump when the sample notes change, so returning visitors see them
 
 const ALL = "all";
 const THEME_KEY = "noodle:theme";

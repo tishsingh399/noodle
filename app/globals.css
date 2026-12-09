@@ -60,10 +60,13 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.rail :focus-visible {
-  outline-color: var(--rail-accent);
+/* In the base layer so a field can opt out with outline-none: writing fields show focus with their caret, like Notion. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .rail :focus-visible {
+    outline-color: var(--rail-accent);
+  }
 }

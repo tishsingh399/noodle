@@ -1,5 +1,23 @@
 // Sample workspace for ?demo: shows every block, inline style, [[link]], sub-page and a database in one place.
 import { uid, type Block, type BlockType, type Column, type Data, type Note } from "./notes.ts";
+import type { Drawing, InkColor, Pen } from "./drawing.ts";
+
+// Sample strokes from a function x(t), y(t), t in 0..1, so the demo sketch looks hand-drawn without storing a file.
+const curve = (pen: Pen, color: InkColor, n: number, f: (t: number) => [number, number]) =>
+  ({ pen, color, points: Array.from({ length: n }, (_, i) => f(i / (n - 1))).flat().map(Math.round) });
+const sketch: Drawing = {
+  height: 320,
+  strokes: [
+    curve("highlighter", "yellow", 30, (t) => [70 + 330 * t, 236 + 6 * Math.sin(t * 9)]),
+    // The Noodle squiggle: two humps, like the logo.
+    curve("felt", "ink", 80, (t) => [80 + 300 * t, 160 - 70 * Math.sin(t * Math.PI * 3) * (0.8 + 0.2 * Math.cos(t * 7))]),
+    curve("pen", "red", 50, (t) => [335 + 62 * Math.cos(t * 6.6 - 1), 100 + 48 * Math.sin(t * 6.6 - 1)]),
+    curve("pen", "red", 20, (t) => [490 - 85 * t, 190 - 62 * t]),
+    curve("pen", "red", 6, (t) => [405 + 22 * t, 128 - 1 * t]),
+    curve("pen", "red", 6, (t) => [405 + 4 * t, 128 + 22 * t]),
+    curve("felt", "blue", 24, (t) => [520 + 80 * t, 250 + 14 * Math.sin(t * 12)]),
+  ],
+};
 
 const b = (type: BlockType, text = "", extra: Partial<Block> = {}): Block => ({ id: uid(), type, text, ...extra });
 
@@ -36,6 +54,7 @@ export function demoData(): Data {
         b("todo", "Type [[ and a note's name to link it, like [[Weekend plan]]"),
         b("todo", "Open the database in [[Reading list]] and sort a column"),
         b("todo", "Press ⌥D for today's note: it starts from the Daily template"),
+        b("todo", "Type /draw to sketch with a felt-tip or highlighter, like the logo in [[Brand]]"),
         b("h3", "Bring your notes"),
         b("text", "Import & export (bottom left) takes a Notion export `.zip`, an Obsidian vault, or plain Markdown files. Export gives you Markdown back, any time."),
         b("divider"),
@@ -70,6 +89,9 @@ export function demoData(): Data {
       note("brand", "Brand", work.id, [
         b("text", "Ink `#1d1d1f`, lime `#c6f432`, one squiggle. Nothing else."),
         b("code", ":root {\n  --ink: #1d1d1f;\n  --lime: #c6f432;\n}"),
+        b("h3", "Logo sketch"),
+        b("drawing", "", { drawing: sketch }),
+        b("text", "Keep the second hump lower. Feels friendlier."),
       ], ids.launch, 5),
       note("landing", "Landing page", work.id, [
         b("todo", "Hero with falling blocks", { checked: true }),
