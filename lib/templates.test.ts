@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copyTemplate, dailyNote, fillVars, isoDay } from "./templates.ts";
+import { captureToday, copyTemplate, dailyNote, fillVars, isoDay } from "./templates.ts";
 import { newBlock, newDatabase, seed } from "./notes.ts";
 
 const day = new Date(2026, 11, 8, 9, 5);
@@ -34,4 +34,11 @@ test("dailyNote creates once, in Daily, from the Daily template", () => {
   const b = dailyNote(a.data, day);
   assert.equal(b.id, a.id);
   assert.equal(b.data.notes.length, a.data.notes.length);
+});
+
+test("quick capture lands in today's note, to-dos included", () => {
+  let d = captureToday(seed(), "[] buy milk", day);
+  d = captureToday(d, "call Sam", day);
+  const today = d.notes.find((n) => n.title === isoDay(day))!;
+  assert.deepEqual(today.blocks.map((b) => [b.type, b.text]), [["todo", "buy milk"], ["text", "call Sam"], ["text", ""]]);
 });

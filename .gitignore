@@ -15,7 +15,9 @@
 
 # next.js
 /.next/
+/.next-local/
 /out/
+/out-native/
 
 # production
 /build

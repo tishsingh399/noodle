@@ -70,3 +70,44 @@ body {
     outline-color: var(--rail-accent);
   }
 }
+
+/* ---- Motion. Short and quiet; Reduce Motion swaps each move for a plain fade. ---- */
+@keyframes note-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
+@keyframes pop { 50% { transform: scale(1.25); } }
+@keyframes fade-in { from { opacity: 0; } }
+.note-in { animation: note-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.toast { animation: toast-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.ash-card { transform: rotate(var(--tilt, 0deg)); transition: transform 200ms ease, box-shadow 200ms ease; }
+.ash-card:hover { transform: rotate(0deg) translateY(-2px); box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.35); }
+input[type="checkbox"]:checked { animation: pop 220ms ease-out; }
+dialog[open] { animation: note-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Burn: an ember line climbs the note and the page above it scorches and goes, like Burn Notes. */
+@property --burn { syntax: "<percentage>"; inherits: true; initial-value: -10%; }
+@keyframes burn { from { --burn: -10%; } to { --burn: 115%; } }
+.burning {
+  animation: burn 1100ms cubic-bezier(0.45, 0, 0.7, 1) forwards;
+  mask-image: linear-gradient(to top, transparent var(--burn), #000 calc(var(--burn) + 2.5%));
+  pointer-events: none;
+}
+.burning::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to top,
+    transparent var(--burn),
+    #ffe08a calc(var(--burn) + 1.5%),
+    #ff6a00 calc(var(--burn) + 3%),
+    rgb(60 25 10 / 0.75) calc(var(--burn) + 5%),
+    rgb(110 70 40 / 0.28) calc(var(--burn) + 10%),
+    transparent calc(var(--burn) + 20%));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-in, .toast, dialog[open], input[type="checkbox"]:checked { animation: fade-in 120ms ease-out; }
+  .ash-card, .ash-card:hover { transform: none; transition: none; }
+  .burning { animation: burn 250ms linear forwards; mask-image: none; opacity: 0.3; }
+  .burning::after { display: none; }
+}

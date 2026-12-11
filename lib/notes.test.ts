@@ -133,3 +133,23 @@ test("parseData fills in missing text instead of rejecting", () => {
   assert.equal(r.ok, true);
   assert.equal(r.data.notes[0].blocks[0].text, "");
 });
+
+test("burn and restore a note with a page inside it", async () => {
+  const { burnNote, restoreNote } = await import("./notes.ts");
+  const f = { id: "f", name: "Notes" };
+  const child: Note = { id: "c", title: "Child", folderId: "f", parentId: "p", blocks: [], updatedAt: 1 };
+  const parent: Note = { id: "p", title: "Parent", folderId: "f", parentId: null, blocks: [{ id: "b", type: "page", text: "", pageId: "c" }], updatedAt: 1 };
+  const other: Note = { id: "o", title: "Other", folderId: "f", parentId: null, blocks: [{ id: "b2", type: "page", text: "", pageId: "p" }], updatedAt: 1 };
+  const burned = burnNote({ folders: [f], notes: [parent, child, other] }, "p", 5);
+  assert.deepEqual(burned.notes.map((n) => n.id), ["c", "o"]);
+  assert.equal(burned.notes[0].parentId, null);
+  assert.equal(burned.notes[1].blocks.length, 0);
+  assert.equal(burned.burned?.[0].burnedAt, 5);
+  const back = restoreNote(burned, "p", 9);
+  assert.deepEqual(back.burned, []);
+  assert.equal(back.notes.find((n) => n.id === "c")?.parentId, "p");
+  assert.equal(back.notes.find((n) => n.id === "p")?.parentId, null);
+  assert.equal("burnedAt" in back.notes.find((n) => n.id === "p")!, false);
+  // A damaged gallery is dropped, the notes still load.
+  assert.equal(parseData(JSON.stringify({ ...burned, burned: [{ nope: 1 }] })).ok, true);
+});

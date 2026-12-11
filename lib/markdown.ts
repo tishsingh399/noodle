@@ -166,5 +166,5 @@ export function importMarkdown(data: Data, files: { path: string; text: string }
       return { id: b.id, type: "page" as const, text: "", pageId: child.id };
     });
   }
-  return { data: { folders, notes: [...data.notes, ...added] }, count: added.length };
+  return { data: { ...data, folders, notes: [...data.notes, ...added] }, count: added.length };
 }

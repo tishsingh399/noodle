@@ -6,13 +6,14 @@ import Icon, { type IconName } from "./Icon";
 import { Resizer } from "./Resizer";
 import { Alert, Badge, Button, IconButton, SegmentedControl, TextInput } from "@clementine-ds/react";
 import GraphView from "./GraphView";
+import BurnedView from "./BurnedView";
 import CommandPalette, { type Command } from "./CommandPalette";
-import { STORAGE_KEY, listedNotes, newBlock, noteSearchText, notePreview, parseData, syncRowTitle, uid, unlinkPage, type Data, type Note } from "@/lib/notes";
+import { STORAGE_KEY, burnNote, restoreNote, listedNotes, newBlock, noteSearchText, notePreview, parseData, syncRowTitle, uid, type Data, type Note } from "@/lib/notes";
 import { exportMarkdown, importMarkdown } from "@/lib/markdown";
 import { makeZip } from "@/lib/zip";
 import { readZip } from "@/lib/unzip";
 import { demoData } from "@/lib/demo";
-import { DAILY, TEMPLATES, copyTemplate, dailyNote, ensureFolder, isoDay, templatesIn } from "@/lib/templates";
+import { DAILY, TEMPLATES, captureToday, copyTemplate, dailyNote, ensureFolder, isoDay, templatesIn } from "@/lib/templates";
 
 // ?demo opens a sample workspace in its own storage slot, so a visitor's real notes are never touched.
 // Bump the version when the sample content changes, so returning visitors see the new demo.
@@ -35,7 +36,9 @@ export default function NotesApp() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const [said, setSaid] = useState(""); // screen-reader-only announcements
-  const [view, setView] = useState<"note" | "graph">("note");
+  const [view, setView] = useState<"note" | "graph" | "burned">("note");
+  const [burning, setBurning] = useState<string | null>(null); // the note playing its burn animation
+  const [undo, setUndo] = useState<{ id: string; title: string } | null>(null);
   const [palette, setPalette] = useState(false);
   const [theme, setTheme] = useState<Theme>("system");
   const [hidden, setHidden] = useState<Hidden>({ rail: false, list: false });
@@ -76,6 +79,16 @@ export default function NotesApp() {
     if (theme === "system") delete root.dataset.theme;
     else root.dataset.theme = theme;
   }, [theme]);
+
+  // Quick capture from the Mac app's global shortcut: the text goes into today's note.
+  useEffect(() => {
+    const onCapture = (e: Event) => {
+      const text = (e as CustomEvent).detail;
+      if (typeof text === "string" && text.trim()) setData((d) => d && captureToday(d, text));
+    };
+    window.addEventListener("noodle:capture", onCapture);
+    return () => window.removeEventListener("noodle:capture", onCapture);
+  }, []);
 
   // Works offline after the first visit (production builds only, so dev reloads stay fresh).
   useEffect(() => {
@@ -119,16 +132,26 @@ export default function NotesApp() {
     return id;
   };
 
-  const deleteNote = (id: string) => {
-    if (!confirm("Delete this note? Pages inside it move to the top level.")) return;
-    setData((d) => d && {
-      ...d,
-      notes: d.notes
-        .filter((n) => n.id !== id)
-        .map((n) => unlinkPage({ ...n, parentId: n.parentId === id ? null : n.parentId }, id)),
-    });
+  // Delete burns the note away; it lands in the burned gallery, and the toast can bring it straight back.
+  const deleteNote = (id: string) => setBurning(id);
+  const finishBurn = () => {
+    const n = data?.notes.find((x) => x.id === burning);
+    setBurning(null);
+    if (!n) return;
+    setData((d) => d && burnNote(d, n.id));
     setNoteId(null);
+    setUndo({ id: n.id, title: n.title || "Untitled" });
   };
+  const restore = (id: string, open = true) => {
+    setData((d) => d && restoreNote(d, id));
+    setUndo(null);
+    if (open) openNote(id);
+  };
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(t);
+  }, [undo]);
 
   const openToday = () => {
     if (!data) return;
@@ -226,12 +249,12 @@ export default function NotesApp() {
   };
 
   // Restoring replaces everything, so the current notes are downloaded and kept in storage first.
-  const restore = async (e: ChangeEvent<HTMLInputElement>) => {
+  const restoreBackup = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !data) return;
     const { data: backup, ok } = parseData(await file.text());
-    if (!ok) return alert("That file isn't a Noodle backup, so nothing was changed.");
+    if (!ok) return setNotice("That file isn't a Noodle backup, so nothing was changed.");
     if (!confirm(`Replace the notes in this browser with the ${backup.notes.length} ${backup.notes.length === 1 ? "note" : "notes"} in the backup? A copy of your current notes downloads first.`)) return;
     download(data, "noodle-before-restore");
     localStorage.setItem(`${STORAGE_KEY}:before-restore-${Date.now()}`, JSON.stringify(data));
@@ -309,6 +332,7 @@ export default function NotesApp() {
     ...(view === "note" ? [{ id: "list", label: hidden.list ? "Show note list" : "Hide note list", keywords: "layout panel collapse", run: () => layout({ list: !hidden.list }) }] : []),
     { id: "focus", label: hidden.rail && hidden.list ? "Leave focus mode" : "Focus mode: hide both panels", hint: "⌘\\", keywords: "layout zen distraction full", run: focusMode },
     { id: "graph", label: "Open graph view", keywords: "map links connections", run: () => setView("graph") },
+    { id: "burned", label: "Burned notes", keywords: "trash deleted bin restore undelete gallery", run: () => setView("burned") },
     { id: "notion", label: "Import from Notion", hint: ".zip", keywords: "notion import zip", run: () => zipRef.current?.click() },
     { id: "obsidian", label: "Import Obsidian vault or folder", keywords: "obsidian vault folder import", run: () => folderRef.current?.click() },
     { id: "md", label: "Import Markdown files", keywords: "markdown md import", run: () => filesRef.current?.click() },
@@ -358,6 +382,9 @@ export default function NotesApp() {
           </button>
           <button onClick={openToday} className={railItem(false)}>
             <Icon name="daily" /> Today&apos;s note <kbd className="ml-auto font-sans text-xs text-rail-muted">⌥D</kbd>
+          </button>
+          <button aria-current={view === "burned" ? "page" : undefined} onClick={() => setView((v) => (v === "burned" ? "note" : "burned"))} className={railItem(view === "burned")}>
+            <Icon name="flame" /> Burned <span className={`ml-auto text-xs ${view === "burned" ? "text-rail-accent" : "text-rail-muted"}`}>{data.burned?.length || ""}</span>
           </button>
           <h2 className="px-2.5 pb-1 pt-4 font-mono text-[11px] uppercase tracking-wider text-rail-muted">Your folders</h2>
           {[{ id: ALL, name: "All notes" }, ...data.folders].map((f, i) => {
@@ -432,7 +459,7 @@ export default function NotesApp() {
           <input ref={zipRef} type="file" hidden accept=".zip,application/zip" onChange={importZip} />
           <input ref={folderRef} type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => importFiles(e, true)} />
           <input ref={filesRef} type="file" hidden multiple accept=".md,.markdown,text/markdown" onChange={(e) => importFiles(e, false)} />
-          <input ref={restoreRef} type="file" hidden accept=".json,application/json" onChange={restore} />
+          <input ref={restoreRef} type="file" hidden accept=".json,application/json" onChange={restoreBackup} />
 
           <SegmentedControl
             label="Theme"
@@ -523,12 +550,21 @@ export default function NotesApp() {
               </ul>
             </section>
           )}
-          <main className="min-h-0 min-w-0 flex-1 bg-panel">
+          <main
+            className={`relative min-h-0 min-w-0 flex-1 bg-panel ${note && burning === note.id && view === "note" ? "burning" : ""}`}
+            onAnimationEnd={(e) => e.animationName === "burn" && finishBurn()}
+          >
         {view === "graph" ? (
           <GraphView data={data} onOpen={openNote} />
+        ) : view === "burned" ? (
+          <BurnedView
+            burned={data.burned ?? []}
+            onRestore={(id) => restore(id, false)}
+            onForget={(id) => setData((d) => d && { ...d, burned: d.burned?.filter((n) => n.id !== id) })}
+          />
         ) : note ? (
+          <div key={note.id} className="note-in h-full">
           <Editor
-            key={note.id}
             note={note}
             notes={data.notes}
             onChange={(patch) => updateNote(note.id, patch)}
@@ -542,12 +578,22 @@ export default function NotesApp() {
               else createNote(null, title);
             }}
           />
+          </div>
         ) : (
           <div className="grid h-full place-items-center text-sm text-muted">Select a note or press ⌥N</div>
         )}
           </main>
         </div>
       </div>
+
+      {undo && (
+        <div role="status" className="toast fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-foreground py-1.5 pl-4 pr-1.5 text-sm text-background shadow-lg">
+          <Icon name="flame" size={16} className="text-[#ff8a3d]" />
+          <span className="max-w-64 truncate">Burned &ldquo;{undo.title}&rdquo;</span>
+          <button onClick={() => restore(undo.id)} className="rounded-full px-3 py-1 font-medium hover:bg-background/15">Undo</button>
+          <button onClick={() => { setUndo(null); setView("burned"); }} className="rounded-full px-3 py-1 hover:bg-background/15">See burned</button>
+        </div>
+      )}
 
       <CommandPalette
         open={palette}

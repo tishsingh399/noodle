@@ -10,6 +10,9 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    ".next-local/**",
+    "out-native/**",
+    "mac/build/**",
     "build/**",
     "next-env.d.ts",
   ]),

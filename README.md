@@ -19,6 +19,7 @@ A quiet notes app for people who think in blocks. Pages inside pages, tables wit
 - **Daily notes and templates**: `⌥D` opens today's note. Any note in a **Templates** folder is a template: start a note from it or insert it with `⌘K`; `{{date}}`, `{{time}}` and `{{title}}` fill themselves in. A template named "Daily" shapes every daily note.
 - **Import from Notion** straight from its export `.zip` (Markdown & CSV), or an **Obsidian vault** folder.
 - **Draw in your notes, or on a picture**: type `/draw` (or `/image`) for a sketch area with a pen, felt-tip, highlighter and eraser in five colours. Add, paste or drop an image to mark it up; pictures are shrunk to fit browser storage. Works with a mouse, finger or stylus; `⌘Z` undoes a stroke. Drawings export to Markdown as SVG.
+- **Delete burns a note away**, and it waits in **Burned** (sidebar) until you restore it or delete it for good. Undo right after from the toast.
 - **Pages inside pages**, with breadcrumbs however deep you go.
 - **Tables** with text, number, checkbox and date columns. Sort any column, and open any row as its own page (`⌘↵`).
 - **Folders and search** across every note (`⌘K`).
@@ -47,7 +48,23 @@ npm run build
 npm start -- -p 4117
 ```
 
-Notes are tied to the address you open, so keep using the same host and port.
+Notes are tied to the address you open, so keep using the same host and port. The local server builds into `.next-local`; the GitHub Pages build (`PAGES=1`) goes to `out` and can't disturb it.
+
+## Mac app
+
+`mac/` wraps Noodle in a native Mac window, built like Burn Notes with only the Xcode Command Line Tools:
+
+```bash
+mac/build.sh
+open mac/build/Noodle.app
+```
+
+- Notes are saved to `~/Library/Application Support/Noodle/notes.json` (the previous file is kept as `notes.backup.json` on each launch), so there's no browser storage limit.
+- Real Mac shortcuts: ⌘N new note, ⌘T today's note, ⌘K find, ⌘\ focus mode.
+- **Quick note from anywhere:** ⌃⌥N, or the Noodle squiggle in the menu bar, opens a small bar. Type and press Return and the line lands in today's note (`[] ` makes it a to-do).
+- Exports and backups open a Save dialog. Links open in your browser.
+
+The Mac app keeps its own notes, separate from the browser. To move notes in, use **Back up everything** in the browser, then **Restore from backup** in the Mac app.
 
 ## Built on Clementine
 

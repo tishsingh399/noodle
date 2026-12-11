@@ -20,7 +20,9 @@ export type Note = {
   updatedAt: number;
 };
 export type Folder = { id: string; name: string };
-export type Data = { folders: Folder[]; notes: Note[] };
+/** A deleted note waits in the burned gallery until it is restored or deleted for good. */
+export type Burned = Note & { burnedAt: number };
+export type Data = { folders: Folder[]; notes: Note[]; burned?: Burned[] };
 
 export const STORAGE_KEY = "notes-app:v1";
 
@@ -135,9 +137,12 @@ const isDb = (db: Database) =>
 export function isData(d: unknown): d is Data {
   const x = d as Data;
   return Array.isArray(x?.folders) && x.folders.length > 0 && x.folders.every((f) => str(f?.id) && str(f?.name))
-    && Array.isArray(x?.notes) && x.notes.every((n) => str(n?.id) && str(n?.title) && str(n?.folderId) && Array.isArray(n?.blocks)
-      && n.blocks.every((b) => str(b?.id) && str(b?.type) && str(b?.text) && (b.db === undefined || isDb(b.db)) && (b.drawing === undefined || isDrawing(b.drawing))));
+    && Array.isArray(x?.notes) && x.notes.every(isNote)
+    && (x.burned === undefined || (Array.isArray(x.burned) && x.burned.every(isNote)));
 }
+
+const isNote = (n: Note) => str(n?.id) && str(n?.title) && str(n?.folderId) && Array.isArray(n?.blocks)
+  && n.blocks.every((b) => str(b?.id) && str(b?.type) && str(b?.text) && (b.db === undefined || isDb(b.db)) && (b.drawing === undefined || isDrawing(b.drawing)));
 
 /** Reads saved data. `ok: false` means saved data existed but was unreadable, so the caller should back it up. */
 export function parseData(raw: string | null): { data: Data; ok: boolean } {
@@ -149,6 +154,8 @@ export function parseData(raw: string | null): { data: Data; ok: boolean } {
       if (typeof n?.title !== "string" && n) n.title = "";
       for (const b of Array.isArray(n?.blocks) ? n.blocks : []) if (b && typeof b.text !== "string") b.text = "";
     }
+    // A damaged burned gallery shouldn't cost the live notes: drop it instead.
+    if (d && d.burned !== undefined && !(Array.isArray(d.burned) && d.burned.every(isNote))) delete d.burned;
     if (isData(d)) return { data: d, ok: true };
   } catch {}
   return { data: seed(), ok: false };
@@ -268,5 +275,32 @@ export function unlinkPage(n: Note, id: string): Note {
     blocks: n.blocks
       .filter((b) => b.pageId !== id)
       .map((b) => (b.db ? { ...b, db: { ...b.db, rows: b.db.rows.map((r) => (r.pageId === id ? { ...r, pageId: undefined } : r)) } } : b)),
+  };
+}
+
+/** Delete burns a note: it moves to the burned gallery, pages inside it move to the top level and links to it go. */
+export function burnNote(d: Data, id: string, now = Date.now()): Data {
+  const note = d.notes.find((n) => n.id === id);
+  if (!note) return d;
+  return {
+    ...d,
+    notes: d.notes.filter((n) => n.id !== id).map((n) => unlinkPage({ ...n, parentId: n.parentId === id ? null : n.parentId }, id)),
+    burned: [{ ...note, burnedAt: now }, ...(d.burned ?? [])],
+  };
+}
+
+/** Restore puts a burned note back at the top level and gathers its pages back inside it. */
+export function restoreNote(d: Data, id: string, now = Date.now()): Data {
+  const b = d.burned?.find((n) => n.id === id);
+  if (!b) return d;
+  const { burnedAt, ...note } = b; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const folderId = d.folders.some((f) => f.id === note.folderId) ? note.folderId : d.folders[0].id;
+  return {
+    ...d,
+    notes: [
+      ...d.notes.map((n) => (!n.parentId && note.blocks.some((x) => blockLinks(x, n.id)) ? { ...n, parentId: note.id } : n)),
+      { ...note, folderId, parentId: null, updatedAt: now },
+    ],
+    burned: d.burned!.filter((n) => n.id !== id),
   };
 }

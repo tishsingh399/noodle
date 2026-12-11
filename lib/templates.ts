@@ -1,5 +1,5 @@
 // Templates (notes in a "Templates" folder) and daily notes, the way Obsidian does them.
-import { uid, type Block, type Data, type Folder, type Note } from "./notes.ts";
+import { applyShortcut, newBlock, uid, type Block, type Data, type Folder, type Note } from "./notes.ts";
 
 export const TEMPLATES = "Templates";
 export const DAILY = "Daily";
@@ -62,4 +62,20 @@ export function dailyNote(data: Data, now = new Date()): { data: Data; id: strin
     blocks: tpl ? copyTemplate(tpl, r.data.notes, title, now) : [{ id: uid(), type: "text", text: "" }],
   };
   return { data: { ...r.data, notes: [...r.data.notes, note] }, id: note.id };
+}
+
+/** Quick capture: add a line to today's note, before its empty last line. "[] milk" becomes a to-do. */
+export function captureToday(data: Data, text: string, now = new Date()): Data {
+  const r = dailyNote(data, now);
+  const s = applyShortcut(text.trim());
+  const block = newBlock(s?.type ?? "text", s?.text ?? text.trim());
+  return {
+    ...r.data,
+    notes: r.data.notes.map((n) => {
+      if (n.id !== r.id) return n;
+      const last = n.blocks.at(-1);
+      const blocks = last?.type === "text" && !last.text ? [...n.blocks.slice(0, -1), block, last] : [...n.blocks, block];
+      return { ...n, blocks, updatedAt: now.getTime() };
+    }),
+  };
 }
