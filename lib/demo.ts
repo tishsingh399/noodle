@@ -29,7 +29,7 @@ export function demoData(): Data {
   const reading = { id: uid(), name: "Reading" };
   const templates = { id: uid(), name: "Templates" };
   const ids = Object.fromEntries(
-    ["welcome", "weekend", "packing", "launch", "brand", "landing", "ideas", "reads", "atomic", "design", "rest", "recipes", "ramen", "designread", "tdaily", "tmeet"].map((k) => [k, uid()]),
+    ["whatsnew", "welcome", "weekend", "packing", "launch", "brand", "landing", "ideas", "reads", "atomic", "design", "rest", "recipes", "ramen", "designread", "tdaily", "tmeet", "scratch"].map((k) => [k, uid()]),
   );
   const t = Date.now();
   const note = (key: string, title: string, folderId: string, blocks: Block[], parentId: string | null = null, ago = 0): Note =>
@@ -47,6 +47,23 @@ export function demoData(): Data {
   return {
     folders: [personal, work, reading, templates],
     notes: [
+      note("whatsnew", "What's new in Noodle", personal.id, [
+        b("callout", "Three new things this week. Try each one right here; nothing leaves this demo."),
+        b("h2", "1. Burn a note away"),
+        b("text", "Press **Delete** at the top right of any note and it burns away from the bottom up. Changed your mind? **Undo** in the toast, or find it later in **Burned** in the sidebar."),
+        b("todo", "Click **Burned** in the sidebar and open the old grocery list to read it"),
+        b("todo", "Burn [[Scratch note]], then bring it back from Burned"),
+        b("h2", "2. Small motion"),
+        b("text", "Notes slide in when you open them, to-dos pop when you tick them, ⌘K glides open. With Reduce Motion on, it all becomes a gentle fade."),
+        b("todo", "Tick me"),
+        b("h2", "3. Noodle for Mac"),
+        b("text", "A real Mac app: ⌘N for a new note, ⌘T for today's note, the Noodle squiggle in the menu bar, and **⌃⌥N** to drop a line into today's note from any app. Notes are saved to a file on your Mac, with no browser storage limit."),
+        b("quote", "Same notes app, now it feels at home on the desktop."),
+      ], null, 0),
+      note("scratch", "Scratch note", personal.id, [
+        b("text", "Nothing important here. Press **Delete** (top right) and watch it burn."),
+      ], null, 0.5),
+
       note("welcome", "Welcome to Noodle", personal.id, [
         b("text", "This is a **demo workspace**. Click around, type anywhere, break things. It all stays in this demo."),
         b("callout", "Press ⌘K to jump to any note or run a command. Open **Graph view** (top left) to see how these notes connect."),
@@ -61,7 +78,7 @@ export function demoData(): Data {
         b("text", "Import & export (bottom left) takes a Notion export `.zip`, an Obsidian vault, or plain Markdown files. Export gives you Markdown back, any time."),
         b("divider"),
         b("quote", "Notes that stay yours, with pages inside pages and tables that sort themselves."),
-      ], null, 0),
+      ], null, 1),
 
       note("weekend", "Weekend plan", personal.id, [
         b("h2", "Saturday"),
@@ -150,6 +167,20 @@ export function demoData(): Data {
         b("todo", ""),
       ], null, 21),
       note("designread", "Design reading", reading.id, [b("text", "A note with nothing linking out, so the graph shows a quiet corner.")], null, 14),
+    ],
+    // Already burned, so the Burned gallery has something to open and restore.
+    burned: [
+      { ...note("grocery", "Old grocery list", personal.id, [
+        b("todo", "Oat milk", { checked: true }),
+        b("todo", "Miso paste"),
+        b("todo", "Spring onions"),
+        b("text", "Ramen night got moved, so this list is done."),
+      ], null, 30), id: uid(), burnedAt: t - 20 * 3_600_000 },
+      { ...note("tweet", "Launch post (first draft)", work.id, [
+        b("h2", "Draft"),
+        b("quote", "Noodle is here: notes that think in blocks."),
+        b("text", "Too vague. Rewrote it in [[Noodle launch]]."),
+      ], null, 50), id: uid(), burnedAt: t - 44 * 3_600_000 },
     ],
   };
 }
